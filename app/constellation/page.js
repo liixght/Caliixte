@@ -4,21 +4,29 @@
 // A zoomed-out, pannable/zoomable React Flow canvas. One center "You" node,
 // four branch tracks radiating in fixed, structured directions:
 //   Push → up, Pull → down, Legs → left, Core → right.
-// V1: only Push renders its 6 real nodes; the other branches are greyed
-// placeholder tracks. Connectors are thin, clean lines — no textures.
+// Each track has 6 evenly spaced phase nodes, Phase 1 nearest the center.
+// Connectors are thin, clean lines — no textures.
 
 import { useCallback, useMemo, useState } from "react";
 import { ReactFlow, Background } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
 import { APP_NAME } from "@/config";
-import { BRANCHES } from "@/data/branches";
+import { BRANCHES, BRANCH_ORDER } from "@/data/branches";
 import { nodeTypes } from "@/components/constellation-nodes";
 import BottomSheet from "@/components/BottomSheet";
 
 const GOLD = "#D4AF37";
 const LINE = "#3d3000"; // thin, warm dark gold line
-const PHASE_SPACING = 130;
+
+// Fixed direction per branch. Horizontal tracks use wider spacing because
+// their labels sit beside the node rather than beneath it.
+const TRACKS = {
+  push: { dir: "up", dx: 0, dy: -1, spacing: 140, from: "top" },
+  pull: { dir: "down", dx: 0, dy: 1, spacing: 140, from: "bottom" },
+  legs: { dir: "left", dx: -1, dy: 0, spacing: 200, from: "left" },
+  core: { dir: "right", dx: 1, dy: 0, spacing: 200, from: "right" },
+};
 
 function buildGraph() {
   const nodes = [
@@ -26,67 +34,45 @@ function buildGraph() {
   ];
   const edges = [];
 
-  // Push — fully populated, ascending upward from center.
-  BRANCHES.push.phases.forEach((p) => {
-    const id = `push-${p.phase}`;
-    nodes.push({
-      id,
-      type: "phase",
-      position: { x: 0, y: -PHASE_SPACING * p.phase },
-      draggable: false,
-      data: { ...p, branchId: "push", active: p.phase === 1 },
-    });
-    edges.push({
-      id: `e-${id}`,
-      source: p.phase === 1 ? "you" : `push-${p.phase - 1}`,
-      sourceHandle: p.phase === 1 ? "top" : undefined,
-      target: id,
-      type: "straight",
-      style: {
-        stroke: p.phase === 1 ? GOLD : LINE,
-        strokeWidth: 1.5,
-      },
-    });
-  });
+  BRANCH_ORDER.forEach((branchId) => {
+    const branch = BRANCHES[branchId];
+    const track = TRACKS[branchId];
 
-  // Placeholder tracks: Pull (down), Legs (left), Core (right).
-  const placeholders = [
-    {
-      branch: BRANCHES.pull,
-      pos: { x: 0, y: 260 },
-      from: "bottom",
-      handlePos: "top",
-    },
-    {
-      branch: BRANCHES.legs,
-      pos: { x: -280, y: 0 },
-      from: "left",
-      handlePos: "right",
-    },
-    {
-      branch: BRANCHES.core,
-      pos: { x: 280, y: 0 },
-      from: "right",
-      handlePos: "left",
-    },
-  ];
+    branch.phases.forEach((p) => {
+      const id = `${branchId}-${p.phase}`;
+      const first = p.phase === 1;
+      nodes.push({
+        id,
+        type: "phase",
+        position: {
+          x: track.dx * track.spacing * p.phase,
+          y: track.dy * track.spacing * p.phase,
+        },
+        draggable: false,
+        data: { ...p, branchId, dir: track.dir, active: first },
+      });
+      edges.push({
+        id: `e-${id}`,
+        source: first ? "you" : `${branchId}-${p.phase - 1}`,
+        sourceHandle: first ? track.from : undefined,
+        target: id,
+        type: "straight",
+        style: { stroke: first ? GOLD : LINE, strokeWidth: 1.5 },
+      });
+    });
 
-  placeholders.forEach(({ branch, pos, from, handlePos }) => {
-    const id = `${branch.id}-label`;
+    // Track name just past the final phase.
+    const tail = branch.phases.length + 0.8;
     nodes.push({
-      id,
+      id: `${branchId}-label`,
       type: "branchLabel",
-      position: pos,
+      position: {
+        x: track.dx * track.spacing * tail,
+        y: track.dy * track.spacing * tail,
+      },
       draggable: false,
-      data: { label: branch.name, handlePos },
-    });
-    edges.push({
-      id: `e-${id}`,
-      source: "you",
-      sourceHandle: from,
-      target: id,
-      type: "straight",
-      style: { stroke: LINE, strokeWidth: 1.5, strokeDasharray: "4 4" },
+      selectable: false,
+      data: { label: branch.name },
     });
   });
 
@@ -99,7 +85,11 @@ export default function ConstellationScreen() {
 
   const onNodeClick = useCallback((_event, node) => {
     if (node.type === "phase") {
-      setSelected({ phase: node.data.phase, name: node.data.name });
+      setSelected({
+        branchId: node.data.branchId,
+        phase: node.data.phase,
+        name: node.data.name,
+      });
     }
   }, []);
 
@@ -119,8 +109,8 @@ export default function ConstellationScreen() {
         onNodeClick={onNodeClick}
         nodeOrigin={[0.5, 0.5]}
         fitView
-        fitViewOptions={{ padding: 0.25 }}
-        minZoom={0.3}
+        fitViewOptions={{ padding: 0.15 }}
+        minZoom={0.2}
         maxZoom={2}
         panOnDrag
         zoomOnPinch
@@ -135,8 +125,8 @@ export default function ConstellationScreen() {
 
       {selected && (
         <BottomSheet
-          key={selected.phase}
-          branch={BRANCHES.push}
+          key={`${selected.branchId}-${selected.phase}`}
+          branch={BRANCHES[selected.branchId]}
           phase={selected}
           onClose={() => setSelected(null)}
         />

@@ -23,15 +23,20 @@ export const PHASE_DESCRIPTIONS = {
   6: "Full extension. This phase IS the branch's signature skill.",
 };
 
+// Fixed display order everywhere (switcher tabs, constellation directions).
+export const BRANCH_ORDER = ["push", "pull", "legs", "core"];
+
 export const BRANCHES = {
   push: {
     id: "push",
     name: "Push",
-    status: "active", // fully populated in V1
     phases: [
       { phase: 1, name: "Wall push-up" },
       { phase: 2, name: "Incline push-up / Knee push-up" },
-      { phase: 3, name: "Standard push-up (progressing to Wide-grip / Diamond)" },
+      {
+        phase: 3,
+        name: "Standard push-up (progressing to Wide-grip / Diamond)",
+      },
       { phase: 4, name: "Decline push-up" },
       { phase: 5, name: "Archer push-up" },
       { phase: 6, name: "One-arm push-up" },
@@ -40,7 +45,6 @@ export const BRANCHES = {
   pull: {
     id: "pull",
     name: "Pull",
-    status: "placeholder", // renders as a greyed-out track in V1
     phases: [
       { phase: 1, name: "Dead hang (20-30s)" },
       { phase: 2, name: "Scapular pull-up" },
@@ -53,7 +57,6 @@ export const BRANCHES = {
   legs: {
     id: "legs",
     name: "Legs",
-    status: "placeholder",
     phases: [
       { phase: 1, name: "Bodyweight squat" },
       { phase: 2, name: "Split squat" },
@@ -66,7 +69,6 @@ export const BRANCHES = {
   core: {
     id: "core",
     name: "Core",
-    status: "placeholder",
     phases: [
       { phase: 1, name: "Forearm plank (20-45s)" },
       { phase: 2, name: "Long/extended-lever plank" },

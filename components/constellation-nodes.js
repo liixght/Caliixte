@@ -17,6 +17,14 @@ const POSITION_MAP = {
   right: Position.Right,
 };
 
+// For each branch direction: the target handle faces the center, the source faces outward.
+const CHAIN_HANDLES = {
+  up: { target: Position.Bottom, source: Position.Top },
+  down: { target: Position.Top, source: Position.Bottom },
+  left: { target: Position.Right, source: Position.Left },
+  right: { target: Position.Left, source: Position.Right },
+};
+
 // Center origin — the athlete.
 export function CenterNode() {
   return (
@@ -35,13 +43,23 @@ export function CenterNode() {
   );
 }
 
-// A populated phase node (Push branch in V1). Vertical chain: target below, source above.
+// A phase node. Vertical tracks stack the label under the circle; horizontal
+// tracks place the label beside it so the circle stays centered on the line.
 export function PhaseNode({ data }) {
-  const active = data.active;
+  const { active, dir } = data;
+  const horizontal = dir === "left" || dir === "right";
+  const handles = CHAIN_HANDLES[dir];
+
+  const layout = horizontal
+    ? dir === "left"
+      ? "w-44 flex-row-reverse items-center gap-2 text-right"
+      : "w-44 flex-row items-center gap-2 text-left"
+    : "w-32 flex-col items-center text-center";
+
   return (
-    <div className="flex w-32 flex-col items-center text-center">
+    <div className={`flex ${layout}`}>
       <div
-        className={`flex h-12 w-12 items-center justify-center rounded-full border-2 font-bold ${
+        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 font-bold ${
           active
             ? "border-[#D4AF37] bg-[#0d0900] text-[#D4AF37] shadow-[0_0_24px_rgba(212,175,55,0.5)]"
             : "border-[#3d3000] bg-[#0d0900] text-[#b8a060]"
@@ -49,29 +67,25 @@ export function PhaseNode({ data }) {
       >
         {data.phase}
       </div>
-      <p className="mt-1.5 text-[11px] leading-tight text-[#b8a060]">
+      <p
+        className={`text-[11px] leading-tight text-[#b8a060] ${
+          horizontal ? "" : "mt-1.5"
+        }`}
+      >
         {data.name}
       </p>
-      <Handle type="target" position={Position.Bottom} style={hiddenHandle} />
-      <Handle type="source" position={Position.Top} style={hiddenHandle} />
+      <Handle type="target" position={handles.target} style={hiddenHandle} />
+      <Handle type="source" position={handles.source} style={hiddenHandle} />
     </div>
   );
 }
 
-// Greyed-out placeholder track label for branches not yet populated.
+// Small caps label marking the end of a branch track.
 export function BranchLabelNode({ data }) {
   return (
-    <div className="flex flex-col items-center rounded-2xl border border-[#2a2000] bg-[#0d0900]/80 px-5 py-3 text-center opacity-50">
-      <p className="font-semibold text-[#8a7040]">{data.label}</p>
-      <p className="text-[10px] uppercase tracking-widest text-[#3d3000]">
-        Coming soon
-      </p>
-      <Handle
-        type="target"
-        position={POSITION_MAP[data.handlePos]}
-        style={hiddenHandle}
-      />
-    </div>
+    <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[#5a4a20]">
+      {data.label}
+    </p>
   );
 }
 

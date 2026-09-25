@@ -1,0 +1,188 @@
+{
+  "meta": {
+    "project_name_placeholder": "PLACEHOLDER_NAME",
+    "note_to_agent": "This file contains the FULL project context so you understand what you're building toward, followed by a strict build_scope section defining what to actually build RIGHT NOW. Do not build anything outside build_scope without stopping to ask, even if full_context implies it. If solving a problem requires changing anything in locked_decisions, stop and ask rather than deciding unilaterally."
+  },
+
+  "full_context": {
+    "mission": "A premium, gamified web app for a real calisthenics coaching business (brand: Liixght). Athletes train through foundational strength branches and eventually earn access to elite, multi-pillar 'Skills' (muscle-up, planche, front lever, handstand). This is a real business tool for paying clients, not a portfolio piece.",
+
+    "core_purpose": "Make the path to elite calisthenics skills visible in advance, and make the moment of real physical breakthrough feel as big as it actually is — for whatever goal the individual client actually has, not only elite-skill-chasers.",
+
+    "design_system": {
+      "theme": "Mythological Greek RPG / Celestial Archive",
+      "palette": {
+        "note": "REVISED after V1 review: the original Aegean blue/slate palette was rejected by the coach. The theme is now dark gold and black. No blue/slate tones anywhere.",
+        "background": "Black to deep molten gold gradient (linear-gradient to bottom: #000000 0%, #0a0700 40%, #150f00 100%)",
+        "obsidian": "#000000",
+        "surfaces": "#0d0900 (cards/nodes), #1a1400 (interactive surfaces), #2a2000 (borders/dividers), #3d3000 (subtle borders, connector lines)",
+        "muted_text": "#8a7040 (secondary), #b8a060 (tertiary/light), #e8d898 (warm near-white), #5a4a20 (disabled/hint)",
+        "text": "Crisp white for primary content",
+        "accent_gold": "#D4AF37 — used for unlocked/active status, glowing nodes, brand accents. Glows use rgba(212,175,55,x)."
+      },
+      "feel": "Subtle glows, smooth scaling, mobile-first, high-contrast (must be readable on a sweaty gym floor)."
+    },
+
+    "stack": {
+      "frontend": "Next.js (App Router)",
+      "language": "JavaScript first — TypeScript migration deferred until schema stabilizes",
+      "styling": "Tailwind CSS",
+      "canvas_library": "React Flow (@xyflow/react) — confirmed current, used for the pannable/zoomable constellation view",
+      "animation": "Plain CSS first; Framer Motion deferred",
+      "auth": "Supabase Auth (deferred past V1)",
+      "database": "Supabase Postgres (deferred past V1)",
+      "local_state": "Zustand (for future live session/timer state, not needed in V1)",
+      "payments": "Paystack (deferred, chosen for NGN payout support)",
+      "hosting": "Vercel"
+    },
+
+    "structural_model": {
+      "foundation_branches": ["Push", "Pull", "Legs", "Core"],
+      "phase_framework": {
+        "description": "Each foundation branch has exactly 6 phases, based on real biomechanical progression research (lever length, base of support, unilateral load), NOT subjective difficulty labels.",
+        "phases": [
+          "1. Foundational — joint/connective tissue prep",
+          "2. Standard — base strength, fundamental movement pattern",
+          "3. Strict — mechanical efficiency, narrower base or greater range of motion",
+          "4. Disadvantaged — unilateral load introduced",
+          "5. Leverage Shift — center of mass moved to increase torque",
+          "6. Elite — full extension / IS the branch's signature skill (see below)"
+        ]
+      },
+      "elite_tier_rule": "LOCKED DECISION: Reaching Phase 6 in a branch IS that branch's signature skill (one-arm push-up for Push, full pistol squat for Legs, dragon flag for Core). This is NOT a separate node — it is the same node as Phase 6. Do not duplicate it in a separate 'Skills' list.",
+      "multipillar_skills": {
+        "description": "Skills requiring 2+ branches (muscle-up, planche, front lever, handstand) are NOT part of any single branch's phase ladder. They live in a separate 'Skills constellation' with prerequisites pointing at specific phase-thresholds across multiple branches.",
+        "example": "Muscle-up requires Pull >= Phase 5 AND Push >= Phase 4 (exact thresholds not yet finalized — coach to confirm)",
+        "status": "NOT YET FULLY DEFINED — thresholds are illustrative only, confirm with coach before finalizing"
+      },
+      "researched_exercise_data": {
+        "push": [
+          { "phase": 1, "name": "Wall push-up" },
+          { "phase": 2, "name": "Incline push-up / Knee push-up" },
+          {
+            "phase": 3,
+            "name": "Standard push-up (progressing to Wide-grip / Diamond)"
+          },
+          { "phase": 4, "name": "Decline push-up" },
+          { "phase": 5, "name": "Archer push-up" },
+          { "phase": 6, "name": "One-arm push-up (Elite — IS the skill)" }
+        ],
+        "pull": [
+          { "phase": 1, "name": "Dead hang (20-30s)" },
+          { "phase": 2, "name": "Scapular pull-up" },
+          { "phase": 3, "name": "Inverted row" },
+          { "phase": 4, "name": "Negative / band-assisted pull-up" },
+          { "phase": 5, "name": "Archer pull-up (unilateral bridge)" },
+          { "phase": 6, "name": "Weighted / full pull-up (Elite)" }
+        ],
+        "legs": [
+          { "phase": 1, "name": "Bodyweight squat" },
+          { "phase": 2, "name": "Split squat" },
+          { "phase": 3, "name": "Bulgarian split squat" },
+          { "phase": 4, "name": "Box / assisted pistol squat" },
+          { "phase": 5, "name": "Elevated pistol squat" },
+          { "phase": 6, "name": "Full pistol squat (Elite — IS the skill)" }
+        ],
+        "core": [
+          { "phase": 1, "name": "Forearm plank (20-45s)" },
+          { "phase": 2, "name": "Long/extended-lever plank" },
+          { "phase": 3, "name": "Hollow body tuck hold" },
+          { "phase": 4, "name": "Full hollow body hold" },
+          { "phase": 5, "name": "L-sit" },
+          { "phase": 6, "name": "Dragon flag (Elite — IS the skill)" }
+        ],
+        "note": "These are researched, coach-reviewed starting points. Push has the most scrutiny applied. Pull/Legs/Core should be treated as solid but not yet as rigorously cross-checked by the coach as Push."
+      },
+      "data_logged_per_set": {
+        "fields": [
+          "reps_completed",
+          "hold_seconds (nullable)",
+          "note (free text — used for weight/band used, RPE-style feedback, how it felt)"
+        ]
+      }
+    },
+
+    "ui_visual_spec": {
+      "reference_note": "A Roblox game's skill tree was used as visual inspiration, then explicitly corrected by the coach. Do NOT replicate the reference literally — see corrections below.",
+      "keep_from_reference": [
+        "Locked (dim/grayscale, padlock badge) vs unlocked (lit, readable icon) node states",
+        "One true center/origin point that branches radiate from",
+        "Tap a node to reveal detail",
+        "Full pan and zoom across a canvas larger than the viewport"
+      ],
+      "explicit_corrections_from_reference": [
+        "NO chain-link texture on connectors — use THIN, MODERN, CLEAN LINES instead",
+        "Branches must be POSITIONALLY STRUCTURED (fixed, predictable directions/order), NOT organically scattered at random angles like the reference",
+        "Within a branch, nodes are evenly spaced in phase order (Phase 1 nearest center, Phase 6 furthest) — not drifting or wandering placement"
+      ],
+      "tap_interaction_pattern": "Apple Maps-style bottom sheet: tapping a node brings up a PARTIAL sheet from the bottom (drag handle, node name, quick stats, a 'requires' line). The user can drag/scroll it UPWARD to reveal more detail (this deeper content is not yet fully specified — coach to confirm what belongs there, e.g. coaching cues, common mistakes)."
+    },
+
+    "two_view_split": {
+      "rationale": "Locked after explicit discussion: putting every exercise on one giant pannable canvas adds friction to daily use (hunting for today's exercise among many nodes). The two purposes — daily logging vs. seeing the aspirational path — are genuinely different and deserve different UI.",
+      "view_1_branch_screen": "A SIMPLE, LINEAR, VERTICAL LIST for one branch's 6 phases in order. No pan/zoom. This is where a user actually logs a set, day to day. Fast, boring, functional — like a normal workout app.",
+      "view_2_constellation": "A SEPARATE, ZOOMED-OUT, PANNABLE CANVAS (React Flow) showing branches converging toward multi-pillar Skills nodes. This is the 'inspirational' / big-picture view, visited occasionally, not for daily logging."
+    },
+
+    "future_versions_not_yet_designed": {
+      "note": "These are real, discussed product decisions that are explicitly OUT of scope for the current build. Do not build them, but understand they exist so your V1 architecture doesn't accidentally block them later.",
+      "items": [
+        "Full auth + Supabase persistence (schema sketched: athletes, movements/phases, logged_sets, skill_requirements)",
+        "Onboarding flow: pitch screen -> name capture -> 'This is the beginning of your legendary journey, [name]' -> optional goal picker (preset + free text) -> lands on branch/constellation view",
+        "A 'casual goal' display mode for clients who don't want the Skills-chasing framing (e.g. a toning-focused client) — same data model, different default view, NOT a separate app",
+        "Coach-side dashboard: list of athletes, their goals, ability to tweak assignments, notification dot for new client goal submissions, visibility into every logged set",
+        "Gating/locking logic: a phase should not be attemptable/visible until proficiency in the prior phase is proven (e.g. 3 sets at/above target reps across 3 SEPARATE sessions, not one sitting) — NOT implemented in V1, all phases are visible/tappable in V1",
+        "Push notifications (confirmed technically viable via PWA, with iOS requiring home-screen install first) — not built yet",
+        "Radar/spider chart (Push/Pull/Legs/Core strength snapshot) — belongs on a future Profile screen, not built yet",
+        "Real-money payments via Paystack — not built yet, no payment gating exists yet"
+      ]
+    }
+  },
+
+  "progress_log": [
+    "V1 (build_scope below) — COMPLETE. Push branch in View 1 + View 2, bottom sheet, config.js, dark gold/black theme. Verified: npm run build passes.",
+    "V1.1 — COMPLETE. Populate Pull, Legs, Core in both views. View 1 gains a branch switcher. View 2 renders all 4 tracks with 6 real nodes each (Push up, Pull down, Legs left, Core right).",
+    "V1.2 — COMPLETE. Real set logging in the bottom sheet: reps_completed, hold_seconds (nullable), note. Held in a Zustand store (store/useSessionStore.js) mirrored to localStorage via persist middleware — NOT a database; this storage layer is what Supabase will replace. Each set has an ISO loggedAt timestamp so future gating (sets across separate sessions) can be computed. Sheet shows per-phase history with delete; View 1 rows show a set-count badge. Still NO auth, NO gating, NO multi-pillar Skills nodes."
+  ],
+
+  "build_scope": {
+    "title": "V1 — BUILD THIS NOW, NOTHING ELSE",
+    "hard_constraints": [
+      "NO auth, NO database, NO Supabase connection — all data is hardcoded in a local JS/JSON file",
+      "NO payments",
+      "NO onboarding flow",
+      "NO gating/locking logic — all phases are visible and tappable",
+      "NO multi-pillar Skills nodes (muscle-up, planche, etc.) need to render yet",
+      "If ambiguity arises that isn't covered by full_context above, make the smallest reasonable assumption and clearly state it — do not silently expand scope"
+    ],
+    "what_to_build": [
+      {
+        "item": "View 1 — Push branch screen",
+        "detail": "A simple vertical list rendering the 6 Push phases from full_context.structural_model.researched_exercise_data.push, in order. Tapping an item opens the Apple-Maps-style bottom sheet with: exercise name, phase number/label, and a 'requires: [previous phase]' line. Include a basic 'log this' action in the sheet — it does not need to persist anywhere, just needs to give UI feedback (e.g. a checkmark or brief confirmation state)."
+      },
+      {
+        "item": "View 2 — Constellation screen",
+        "detail": "A React Flow canvas with pan/zoom enabled (mobile-first: pinch-to-zoom, drag-to-pan). One center 'You' node (placeholder avatar/icon). Four branch tracks radiate outward in fixed, structured positions (not random). ONLY the Push branch needs its 6 real nodes populated and tappable (same bottom-sheet pattern as View 1). The other three branches (Pull, Legs, Core) can render as simple greyed-out/placeholder tracks with a single label node each — proving the visual convergence concept without needing all nodes built yet. Connectors are thin, modern, clean lines — explicitly NOT chain-link textured."
+      },
+      {
+        "item": "Visual styling",
+        "detail": "Apply the design_system palette from full_context (deep Aegean/slate background, gold #D4AF37 ONLY for unlocked/accent states, crisp white text). Mobile-first, high-contrast. Use config.js (see below) for any value likely to change, especially the app name."
+      },
+      {
+        "item": "config.js",
+        "detail": "Create a single config file exporting at minimum: APP_NAME (currently 'PLACEHOLDER_NAME' — the real name has not been finalized, do not invent one), APP_TAGLINE, and BRAND_COLOR_GOLD. Any component needing the app's name or tagline should import from this file, not hardcode the string, since the name WILL change."
+      }
+    ],
+    "definition_of_done": [
+      "npm run dev starts with no errors",
+      "npm run build succeeds",
+      "View 1 shows all 6 Push phases in correct order",
+      "Tapping a Push phase opens the bottom sheet with correct detail",
+      "View 2 renders a pannable/zoomable canvas with a center node and 4 branches radiating out, Push fully populated",
+      "Tapping a Push node in View 2 opens the same bottom sheet pattern as View 1",
+      "No console errors",
+      "App name appears nowhere as a hardcoded string outside config.js"
+    ],
+    "escalation_rule": "If building this requires changing anything under full_context.locked structural decisions (the phase framework, the elite-tier rule, the two-view split, the branch data), STOP and ask before proceeding. Reasonable implementation choices (exact spacing, exact shade of a color within the given palette, minor copy wording) do not require escalation."
+  }
+}
