@@ -12,7 +12,12 @@ import { ReactFlow, Background } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
 import { APP_NAME } from "@/config";
-import { BRANCHES, BRANCH_ORDER, getPhase } from "@/data/branches";
+import {
+  BRANCHES,
+  BRANCH_ORDER,
+  getPhase,
+  getBenchmark,
+} from "@/data/branches";
 import { nodeTypes } from "@/components/constellation-nodes";
 import BottomSheet from "@/components/BottomSheet";
 
@@ -41,6 +46,7 @@ function buildGraph() {
     branch.phases.forEach((p) => {
       const id = `${branchId}-${p.phase}`;
       const first = p.phase === 1;
+      const benchmark = getBenchmark(branchId, p.phase);
       nodes.push({
         id,
         type: "phase",
@@ -49,7 +55,13 @@ function buildGraph() {
           y: track.dy * track.spacing * p.phase,
         },
         draggable: false,
-        data: { ...p, branchId, dir: track.dir, active: first },
+        data: {
+          phase: p.phase,
+          name: benchmark.name,
+          branchId,
+          dir: track.dir,
+          active: first,
+        },
       });
       edges.push({
         id: `e-${id}`,
@@ -124,7 +136,7 @@ export default function ConstellationScreen() {
 
       {selected && (
         <BottomSheet
-          key={selected.phase.id}
+          key={`${selected.branchId}-${selected.phase.phase}`}
           branch={BRANCHES[selected.branchId]}
           phase={selected.phase}
           onClose={() => setSelected(null)}

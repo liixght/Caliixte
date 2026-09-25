@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { getPhase } from "@/data/branches";
+import { getBenchmark, getMovement } from "@/data/branches";
 
 // Logged sets, held locally. There is NO database yet — `persist` mirrors the
 // store into localStorage. This is deliberately the local-first layer: when
@@ -41,20 +41,19 @@ export const useSessionStore = create(
     }),
     {
       name: "session-log-v1",
-      version: 2,
-      // v1 sets were keyed only by branchId + phase number; backfill movementId.
+      version: 3,
+      // v1: sets keyed only by branchId + phase number (no movementId).
+      // v2: one movement per phase; some of those ids no longer exist.
+      // v3: phases contain many movements. Any set whose movementId is unknown
+      //     is re-pointed at its phase's benchmark so history is never orphaned.
       migrate: (persisted, version) => {
-        if (version < 2) {
-          persisted.sets = (persisted.sets ?? []).map((s) =>
-            s.movementId
-              ? s
-              : {
-                  ...s,
-                  movementId:
-                    getPhase(s.branchId, s.phase)?.id ??
-                    `${s.branchId}-${s.phase}`,
-                },
-          );
+        if (version < 3) {
+          persisted.sets = (persisted.sets ?? []).map((s) => {
+            if (s.movementId && getMovement(s.movementId)) return s;
+            const fallback =
+              getBenchmark(s.branchId, s.phase)?.id ?? s.movementId ?? null;
+            return { ...s, movementId: fallback };
+          });
         }
         return persisted;
       },

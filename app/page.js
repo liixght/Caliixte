@@ -7,14 +7,19 @@
 
 import { useMemo, useState } from "react";
 import { APP_NAME } from "@/config";
-import { BRANCHES, BRANCH_ORDER, PHASE_LABELS } from "@/data/branches";
+import {
+  BRANCHES,
+  BRANCH_ORDER,
+  PHASE_LABELS,
+  getBenchmark,
+} from "@/data/branches";
 import { getGoalLabel } from "@/data/goals";
 import BottomSheet from "@/components/BottomSheet";
 import { useSessionStore, useHydrated } from "@/store/useSessionStore";
 import { useAthleteStore } from "@/store/useAthleteStore";
 import {
   setsToday,
-  lastSetFor,
+  lastSetInPhase,
   currentPhaseFor,
   branchHasActivity,
   lastTrained,
@@ -24,7 +29,7 @@ import {
 
 export default function HomeScreen() {
   const [branchId, setBranchId] = useState("push");
-  const [selected, setSelected] = useState(null); // full phase object
+  const [selected, setSelected] = useState(null); // { phase, movementId? }
   const branch = BRANCHES[branchId];
 
   const athleteName = useAthleteStore((s) => s.name);
@@ -46,16 +51,24 @@ export default function HomeScreen() {
   const continueTarget = useMemo(() => lastTrained(sets), [sets]);
   const currentPhase = currentPhaseFor(sets, branchId);
 
-  function openPhase(targetBranchId, phase) {
+  function openPhase(targetBranchId, phase, movementId = null) {
     setBranchId(targetBranchId);
-    setSelected(phase);
+    setSelected({ phase, movementId });
   }
 
   function onContinue() {
-    if (continueTarget)
-      openPhase(continueTarget.branchId, continueTarget.phase);
-    else openPhase("push", BRANCHES.push.phases[0]);
+    if (continueTarget) {
+      openPhase(
+        continueTarget.branchId,
+        continueTarget.phase,
+        continueTarget.movement?.id,
+      );
+    } else {
+      openPhase("push", BRANCHES.push.phases[0]);
+    }
   }
+
+  const startBenchmark = getBenchmark("push", 1);
 
   const todayLabel = new Date().toLocaleDateString(undefined, {
     weekday: "short",
@@ -107,8 +120,8 @@ export default function HomeScreen() {
             </span>
             <span className="block truncate font-semibold">
               {continueTarget
-                ? `${continueTarget.branch.name} · Phase ${continueTarget.phase.phase} — ${continueTarget.phase.name}`
-                : `Push · Phase 1 — ${BRANCHES.push.phases[0].name}`}
+                ? `${continueTarget.branch.name} · Phase ${continueTarget.phase.phase} — ${continueTarget.movement?.name ?? ""}`
+                : `Push · Phase 1 — ${startBenchmark.name}`}
             </span>
           </span>
         </button>
@@ -162,7 +175,9 @@ export default function HomeScreen() {
               : p.phase === currentPhase
                 ? "current"
                 : "ahead";
-          const last = lastSetFor(sets, p.id);
+          const benchmark = p.movements.find((mv) => mv.benchmark);
+          const variations = p.movements.length - 1;
+          const last = lastSetInPhase(sets, branchId, p.phase);
 
           const circle = {
             behind: "border-[#D4AF37]/40 bg-[#0d0900] text-[#8a7040]",
@@ -179,7 +194,7 @@ export default function HomeScreen() {
           }[state];
 
           return (
-            <li key={p.id} className="flex items-stretch gap-4">
+            <li key={p.phase} className="flex items-stretch gap-4">
               {/* Number + connector */}
               <div className="flex w-10 shrink-0 flex-col items-center">
                 <span
@@ -202,7 +217,7 @@ export default function HomeScreen() {
 
               {/* Card */}
               <button
-                onClick={() => setSelected(p)}
+                onClick={() => setSelected({ phase: p, movementId: null })}
                 className={`mb-3 flex min-w-0 flex-1 items-center justify-between gap-3 rounded-2xl border p-4 text-left transition-colors active:bg-[#1a1400] ${card} ${
                   isSummit ? "border-[#D4AF37]/40 py-5" : ""
                 } ${state === "behind" ? "opacity-75" : ""}`}
@@ -227,11 +242,17 @@ export default function HomeScreen() {
                       isSummit ? "text-lg" : ""
                     }`}
                   >
-                    {p.name}
+                    {benchmark.name}
+                    {variations > 0 && (
+                      <span className="ml-2 text-xs font-normal text-[#5a4a20]">
+                        +{variations}{" "}
+                        {variations === 1 ? "variation" : "variations"}
+                      </span>
+                    )}
                   </span>
-                  <span className="mt-1 block text-xs text-[#8a7040]">
+                  <span className="mt-1 block truncate text-xs text-[#8a7040]">
                     {last
-                      ? `Last: ${formatSetMetric(last, p.mode)} · ${relativeDay(last.loggedAt)}`
+                      ? `Last: ${last.movement.name} · ${formatSetMetric(last.set, last.movement.mode)} · ${relativeDay(last.set.loggedAt)}`
                       : "Not started"}
                   </span>
                 </span>
@@ -255,9 +276,10 @@ export default function HomeScreen() {
 
       {selected && (
         <BottomSheet
-          key={selected.id}
+          key={`${branchId}-${selected.phase.phase}`}
           branch={branch}
-          phase={selected}
+          phase={selected.phase}
+          initialMovementId={selected.movementId}
           onClose={() => setSelected(null)}
         />
       )}
