@@ -12,7 +12,7 @@ import { ReactFlow, Background } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
 import { APP_NAME } from "@/config";
-import { BRANCHES, BRANCH_ORDER } from "@/data/branches";
+import { BRANCHES, BRANCH_ORDER, getPhase } from "@/data/branches";
 import { nodeTypes } from "@/components/constellation-nodes";
 import BottomSheet from "@/components/BottomSheet";
 
@@ -87,8 +87,7 @@ export default function ConstellationScreen() {
     if (node.type === "phase") {
       setSelected({
         branchId: node.data.branchId,
-        phase: node.data.phase,
-        name: node.data.name,
+        phase: getPhase(node.data.branchId, node.data.phase),
       });
     }
   }, []);
@@ -125,9 +124,9 @@ export default function ConstellationScreen() {
 
       {selected && (
         <BottomSheet
-          key={`${selected.branchId}-${selected.phase}`}
+          key={selected.phase.id}
           branch={BRANCHES[selected.branchId]}
-          phase={selected}
+          phase={selected.phase}
           onClose={() => setSelected(null)}
         />
       )}

@@ -10,9 +10,10 @@ const TABS = [
 
 export default function TabBar() {
   const pathname = usePathname();
+  if (pathname.startsWith("/onboarding")) return null;
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[#2a2000] bg-black/90 backdrop-blur">
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[#2a2000] bg-black/90 pb-[env(safe-area-inset-bottom)] backdrop-blur">
       <div className="mx-auto flex max-w-lg">
         {TABS.map((tab) => {
           const active = pathname === tab.href;

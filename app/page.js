@@ -1,39 +1,118 @@
 "use client";
 
-// View 1 — Branch screen.
-// A simple, linear, vertical list of one branch's 6 phases. No pan/zoom.
-// This is the fast, functional day-to-day logging view.
-// A segmented switcher at the top selects which branch is shown.
+// View 1 — Home / Branch screen.
+// Answers "what do I do now?" first (Today card + Continue), then shows one
+// branch's 6 phases as a simple vertical ladder. No pan/zoom. Every phase is
+// tappable — highlighting is derived from logged sets, not gating.
 
-import { useState } from "react";
-import { APP_NAME, APP_TAGLINE } from "@/config";
+import { useMemo, useState } from "react";
+import { APP_NAME } from "@/config";
 import { BRANCHES, BRANCH_ORDER, PHASE_LABELS } from "@/data/branches";
+import { getGoalLabel } from "@/data/goals";
 import BottomSheet from "@/components/BottomSheet";
 import { useSessionStore, useHydrated } from "@/store/useSessionStore";
+import { useAthleteStore } from "@/store/useAthleteStore";
+import {
+  setsToday,
+  lastSetFor,
+  currentPhaseFor,
+  branchHasActivity,
+  lastTrained,
+  formatSetMetric,
+  relativeDay,
+} from "@/lib/progress";
 
-export default function BranchScreen() {
+export default function HomeScreen() {
   const [branchId, setBranchId] = useState("push");
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState(null); // full phase object
   const branch = BRANCHES[branchId];
 
-  const hydrated = useHydrated();
-  const sets = useSessionStore((s) => s.sets);
-  const countFor = (phase) =>
-    sets.filter((s) => s.branchId === branchId && s.phase === phase).length;
+  const athleteName = useAthleteStore((s) => s.name);
+  const goalLabel = getGoalLabel(useAthleteStore((s) => s.goal));
+  const resetAthlete = useAthleteStore((s) => s.reset);
 
-  function switchBranch(id) {
-    setBranchId(id);
-    setSelected(null);
+  const hydrated = useHydrated();
+  const allSets = useSessionStore((s) => s.sets);
+  const sets = useMemo(() => (hydrated ? allSets : []), [hydrated, allSets]);
+
+  const today = useMemo(() => setsToday(sets), [sets]);
+  const todayBranches = useMemo(
+    () =>
+      BRANCH_ORDER.filter((id) => today.some((s) => s.branchId === id)).map(
+        (id) => BRANCHES[id].name,
+      ),
+    [today],
+  );
+  const continueTarget = useMemo(() => lastTrained(sets), [sets]);
+  const currentPhase = currentPhaseFor(sets, branchId);
+
+  function openPhase(targetBranchId, phase) {
+    setBranchId(targetBranchId);
+    setSelected(phase);
   }
 
+  function onContinue() {
+    if (continueTarget)
+      openPhase(continueTarget.branchId, continueTarget.phase);
+    else openPhase("push", BRANCHES.push.phases[0]);
+  }
+
+  const todayLabel = new Date().toLocaleDateString(undefined, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+
   return (
-    <main className="mx-auto max-w-lg px-5 pb-28 pt-8">
-      <header>
-        <h1 className="text-lg font-bold tracking-widest text-[#D4AF37]">
+    <main className="mx-auto max-w-lg px-5 pb-32 pt-6">
+      {/* Compact header */}
+      <header className="flex items-start justify-between gap-4">
+        <p className="pt-1 text-xs font-bold uppercase tracking-[0.3em] text-[#D4AF37]">
           {APP_NAME}
-        </h1>
-        <p className="mt-1 text-sm text-[#8a7040]">{APP_TAGLINE}</p>
+        </p>
+        {athleteName && (
+          <div className="min-w-0 text-right">
+            <p className="truncate font-semibold text-white">
+              {athleteName.split(" ")[0]}
+            </p>
+            {goalLabel && (
+              <p className="truncate text-xs text-[#D4AF37]">
+                <span aria-hidden="true">✦</span> {goalLabel}
+              </p>
+            )}
+          </div>
+        )}
       </header>
+
+      {/* Today card */}
+      <section className="mt-6 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4">
+        <p className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
+          Today · {todayLabel}
+        </p>
+        <p className="mt-1 text-lg font-semibold text-white">
+          {today.length === 0
+            ? "No sets logged yet."
+            : `${today.length} ${today.length === 1 ? "set" : "sets"} · ${todayBranches.join(", ")}`}
+        </p>
+        <button
+          onClick={onContinue}
+          className="mt-4 flex w-full items-center gap-3 rounded-xl bg-[#D4AF37] px-4 py-3 text-left text-black shadow-[0_0_24px_rgba(212,175,55,0.3)] transition active:scale-[0.99]"
+        >
+          <span className="text-lg leading-none" aria-hidden="true">
+            ▶
+          </span>
+          <span className="min-w-0">
+            <span className="block text-xs font-bold uppercase tracking-widest opacity-70">
+              {continueTarget ? "Continue" : "Start here"}
+            </span>
+            <span className="block truncate font-semibold">
+              {continueTarget
+                ? `${continueTarget.branch.name} · Phase ${continueTarget.phase.phase} — ${continueTarget.phase.name}`
+                : `Push · Phase 1 — ${BRANCHES.push.phases[0].name}`}
+            </span>
+          </span>
+        </button>
+      </section>
 
       {/* Branch switcher */}
       <nav
@@ -42,79 +121,141 @@ export default function BranchScreen() {
       >
         {BRANCH_ORDER.map((id) => {
           const active = id === branchId;
+          const hasActivity = branchHasActivity(sets, id);
           return (
             <button
               key={id}
-              onClick={() => switchBranch(id)}
+              onClick={() => {
+                setBranchId(id);
+                setSelected(null);
+              }}
               aria-pressed={active}
-              className={`rounded-xl py-2 text-sm font-semibold transition-colors ${
+              className={`rounded-xl py-2 text-center transition-colors ${
                 active
                   ? "bg-[#D4AF37] text-black shadow-[0_0_16px_rgba(212,175,55,0.35)]"
                   : "text-[#8a7040] active:bg-[#1a1400]"
               }`}
             >
-              {BRANCHES[id].name}
+              <span className="block text-sm font-semibold">
+                {BRANCHES[id].name}
+              </span>
+              <span
+                className={`block text-[10px] font-semibold ${
+                  active ? "text-black/60" : "text-[#5a4a20]"
+                }`}
+              >
+                {hasActivity ? `P${currentPhaseFor(sets, id)}` : "—"}
+              </span>
             </button>
           );
         })}
       </nav>
 
-      <section className="mt-8">
-        <h2 className="text-2xl font-bold text-white">{branch.name} Branch</h2>
-        <p className="mt-1 text-sm text-[#8a7040]">
-          Six phases. Phase 6 is the skill.
-        </p>
+      {/* Phase ladder */}
+      <ol className="mt-6">
+        {branch.phases.map((p, i) => {
+          const isLast = i === branch.phases.length - 1;
+          const isSummit = p.phase === 6;
+          const state =
+            p.phase < currentPhase
+              ? "behind"
+              : p.phase === currentPhase
+                ? "current"
+                : "ahead";
+          const last = lastSetFor(sets, p.id);
 
-        <ol className="mt-6 space-y-3">
-          {branch.phases.map((p) => {
-            const isActive = p.phase === 1; // No gating yet; Phase 1 is the active start
-            const count = hydrated ? countFor(p.phase) : 0;
-            return (
-              <li key={p.phase}>
-                <button
-                  onClick={() => setSelected(p)}
-                  className={`flex w-full items-center gap-4 rounded-2xl border p-4 text-left transition-colors active:bg-[#1a1400] ${
-                    isActive
-                      ? "border-[#D4AF37]/50 bg-[#0d0900] shadow-[0_0_22px_rgba(212,175,55,0.18)]"
-                      : "border-[#2a2000] bg-[#0d0900]/70"
+          const circle = {
+            behind: "border-[#D4AF37]/40 bg-[#0d0900] text-[#8a7040]",
+            current:
+              "border-[#D4AF37] bg-[#0d0900] text-[#D4AF37] shadow-[0_0_22px_rgba(212,175,55,0.5)]",
+            ahead: "border-[#3d3000] bg-[#0d0900] text-[#b8a060]",
+          }[state];
+
+          const card = {
+            behind: "border-[#2a2000] bg-[#0d0900]/50",
+            current:
+              "border-[#D4AF37]/60 bg-[#0d0900] shadow-[0_0_24px_rgba(212,175,55,0.18)]",
+            ahead: "border-[#2a2000] bg-[#0d0900]/70",
+          }[state];
+
+          return (
+            <li key={p.id} className="flex items-stretch gap-4">
+              {/* Number + connector */}
+              <div className="flex w-10 shrink-0 flex-col items-center">
+                <span
+                  className={`flex h-10 w-10 items-center justify-center rounded-full border-2 font-bold ${
+                    isSummit && state !== "current"
+                      ? "border-[#D4AF37]/50 text-[#D4AF37]"
+                      : circle
                   }`}
                 >
+                  {isSummit ? "★" : state === "behind" ? "✓" : p.phase}
+                </span>
+                {!isLast && (
                   <span
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border font-bold ${
-                      isActive
-                        ? "border-[#D4AF37] text-[#D4AF37]"
-                        : "border-[#3d3000] text-[#b8a060]"
+                    className={`my-1 w-px flex-1 ${
+                      state === "behind" ? "bg-[#D4AF37]/30" : "bg-[#2a2000]"
+                    }`}
+                  />
+                )}
+              </div>
+
+              {/* Card */}
+              <button
+                onClick={() => setSelected(p)}
+                className={`mb-3 flex min-w-0 flex-1 items-center justify-between gap-3 rounded-2xl border p-4 text-left transition-colors active:bg-[#1a1400] ${card} ${
+                  isSummit ? "border-[#D4AF37]/40 py-5" : ""
+                } ${state === "behind" ? "opacity-75" : ""}`}
+              >
+                <span className="min-w-0">
+                  <span
+                    className={`block text-xs font-semibold uppercase tracking-widest ${
+                      state === "current" || isSummit
+                        ? "text-[#D4AF37]"
+                        : "text-[#8a7040]"
                     }`}
                   >
-                    {p.phase}
+                    {isSummit
+                      ? "Phase 6 — The Skill"
+                      : `Phase ${p.phase} — ${PHASE_LABELS[p.phase]}`}
+                    {state === "current" && !isSummit && (
+                      <span className="ml-2 text-white/70">· You are here</span>
+                    )}
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span
-                      className={`block text-xs font-semibold uppercase tracking-widest ${
-                        isActive ? "text-[#D4AF37]" : "text-[#8a7040]"
-                      }`}
-                    >
-                      Phase {p.phase} — {PHASE_LABELS[p.phase]}
-                    </span>
-                    <span className="mt-0.5 block font-medium text-white">
-                      {p.name}
-                    </span>
+                  <span
+                    className={`mt-0.5 block font-medium text-white ${
+                      isSummit ? "text-lg" : ""
+                    }`}
+                  >
+                    {p.name}
                   </span>
-                  {count > 0 && (
-                    <span className="shrink-0 rounded-full border border-[#D4AF37]/40 px-2 py-0.5 text-xs font-semibold text-[#D4AF37]">
-                      {count} {count === 1 ? "set" : "sets"}
-                    </span>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-      </section>
+                  <span className="mt-1 block text-xs text-[#8a7040]">
+                    {last
+                      ? `Last: ${formatSetMetric(last, p.mode)} · ${relativeDay(last.loggedAt)}`
+                      : "Not started"}
+                  </span>
+                </span>
+                <span className="shrink-0 text-[#3d3000]" aria-hidden="true">
+                  ›
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+
+      {process.env.NODE_ENV === "development" && (
+        <button
+          onClick={resetAthlete}
+          className="mt-6 w-full text-center text-xs text-[#3d3000] active:text-[#8a7040]"
+        >
+          Reset profile (dev only)
+        </button>
+      )}
 
       {selected && (
         <BottomSheet
-          key={`${branchId}-${selected.phase}`}
+          key={selected.id}
           branch={branch}
           phase={selected}
           onClose={() => setSelected(null)}

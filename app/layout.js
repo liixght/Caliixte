@@ -2,6 +2,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { APP_NAME, APP_TAGLINE } from "@/config";
 import TabBar from "@/components/TabBar";
+import OnboardingGate from "@/components/OnboardingGate";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -16,6 +17,22 @@ const geistMono = Geist_Mono({
 export const metadata = {
   title: APP_NAME,
   description: APP_TAGLINE,
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: APP_NAME,
+  },
+  icons: {
+    apple: "/icons/apple-touch-icon.png",
+  },
+};
+
+export const viewport = {
+  themeColor: "#000000",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover", // lets us pad for the iPhone home indicator via safe-area insets
 };
 
 export default function RootLayout({ children }) {
@@ -24,8 +41,10 @@ export default function RootLayout({ children }) {
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        {children}
-        <TabBar />
+        <OnboardingGate>
+          {children}
+          <TabBar />
+        </OnboardingGate>
       </body>
     </html>
   );

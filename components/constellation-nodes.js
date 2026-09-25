@@ -1,6 +1,7 @@
 "use client";
 
 import { Handle, Position } from "@xyflow/react";
+import { useAthleteStore } from "@/store/useAthleteStore";
 
 const hiddenHandle = {
   opacity: 0,
@@ -25,11 +26,13 @@ const CHAIN_HANDLES = {
   right: { target: Position.Left, source: Position.Right },
 };
 
-// Center origin — the athlete.
+// Center origin — the athlete. Shows their first name once onboarded.
 export function CenterNode() {
+  const name = useAthleteStore((s) => s.name);
+  const label = name ? name.split(" ")[0] : "You";
   return (
-    <div className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-[#D4AF37] bg-[#0d0900] font-bold text-[#D4AF37] shadow-[0_0_36px_rgba(212,175,55,0.55)]">
-      You
+    <div className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-[#D4AF37] bg-[#0d0900] px-2 text-center text-sm font-bold leading-tight text-[#D4AF37] shadow-[0_0_36px_rgba(212,175,55,0.55)]">
+      <span className="truncate">{label}</span>
       {["top", "bottom", "left", "right"].map((pos) => (
         <Handle
           key={pos}

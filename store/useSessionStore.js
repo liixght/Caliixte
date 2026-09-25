@@ -3,25 +3,29 @@
 import { useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { getPhase } from "@/data/branches";
 
-// Logged sets, held locally. There is NO database yet — `persist` simply
-// mirrors the store into localStorage so logs survive a page reload during
-// testing. When Supabase lands, this storage layer is what gets swapped.
+// Logged sets, held locally. There is NO database yet — `persist` mirrors the
+// store into localStorage. This is deliberately the local-first layer: when
+// Supabase lands, writes still hit this store instantly and a sync layer
+// pushes them to the server in the background.
 //
 // Set shape mirrors full_context.structural_model.data_logged_per_set:
-//   { id, branchId, phase, reps, holdSeconds (nullable), note, loggedAt }
+//   { id, movementId, branchId, phase, reps, holdSeconds (nullable), note, loggedAt }
+// `movementId` is the durable key. `branchId`/`phase` are denormalised for display.
 
 export const useSessionStore = create(
   persist(
     (set) => ({
       sets: [],
 
-      logSet: ({ branchId, phase, reps, holdSeconds, note }) =>
+      logSet: ({ movementId, branchId, phase, reps, holdSeconds, note }) =>
         set((state) => ({
           sets: [
             ...state.sets,
             {
               id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+              movementId,
               branchId,
               phase,
               reps: reps ?? null,
@@ -35,15 +39,35 @@ export const useSessionStore = create(
       removeSet: (id) =>
         set((state) => ({ sets: state.sets.filter((s) => s.id !== id) })),
     }),
-    { name: "session-log-v1" },
+    {
+      name: "session-log-v1",
+      version: 2,
+      // v1 sets were keyed only by branchId + phase number; backfill movementId.
+      migrate: (persisted, version) => {
+        if (version < 2) {
+          persisted.sets = (persisted.sets ?? []).map((s) =>
+            s.movementId
+              ? s
+              : {
+                  ...s,
+                  movementId:
+                    getPhase(s.branchId, s.phase)?.id ??
+                    `${s.branchId}-${s.phase}`,
+                },
+          );
+        }
+        return persisted;
+      },
+    },
   ),
 );
 
-// Selector helper: sets for one phase, newest first.
-export function selectSetsFor(branchId, phase) {
+// Selector helper: sets for one movement, newest first.
+// Call with a stable `sets` array and wrap in useMemo — see BottomSheet.
+export function selectSetsFor(movementId) {
   return (state) =>
     state.sets
-      .filter((s) => s.branchId === branchId && s.phase === phase)
+      .filter((s) => s.movementId === movementId)
       .sort((a, b) => b.loggedAt.localeCompare(a.loggedAt));
 }
 

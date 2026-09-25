@@ -11,15 +11,15 @@ import {
   selectSetsFor,
   useHydrated,
 } from "@/store/useSessionStore";
+import { formatSetMetric } from "@/lib/progress";
 
-const PARTIAL_HEIGHT = 340; // px visible in the partial (Apple Maps-style) state
+const PARTIAL_HEIGHT = 380; // px visible in the partial (Apple Maps-style) state
 
 const inputClass =
   "w-full rounded-xl border border-[#3d3000] bg-[#1a1400] px-3 py-2.5 text-white placeholder:text-[#5a4a20] focus:border-[#D4AF37] focus:outline-none";
 
 function formatTime(iso) {
-  const d = new Date(iso);
-  return d.toLocaleString(undefined, {
+  return new Date(iso).toLocaleString(undefined, {
     month: "short",
     day: "numeric",
     hour: "numeric",
@@ -33,7 +33,7 @@ function formatTime(iso) {
  *
  * Props:
  *  - branch: branch object from data/branches
- *  - phase:  { phase, name } — the tapped phase
+ *  - phase:  full phase object { id, phase, name, mode, target }
  *  - onClose: () => void
  */
 export default function BottomSheet({ branch, phase, onClose }) {
@@ -55,16 +55,15 @@ export default function BottomSheet({ branch, phase, onClose }) {
   // infinite stream of changes.
   const sets = useSessionStore((s) => s.sets);
   const history = useMemo(
-    () => selectSetsFor(branch.id, phase.phase)({ sets }),
-    [sets, branch.id, phase.phase],
+    () => selectSetsFor(phase.id)({ sets }),
+    [sets, phase.id],
   );
+  const lastSet = history[0] ?? null;
 
-  useEffect(() => {
-    return () => clearTimeout(loggedTimer.current);
-  }, []);
+  useEffect(() => () => clearTimeout(loggedTimer.current), []);
 
   const requirement = getRequirement(branch, phase.phase);
-  const isActive = phase.phase === 1;
+  const isHold = phase.mode === "hold";
 
   function onPointerDown(e) {
     startY.current = e.clientY;
@@ -90,6 +89,12 @@ export default function BottomSheet({ branch, phase, onClose }) {
     }
   }
 
+  function confirmLogged() {
+    setLogged(true);
+    clearTimeout(loggedTimer.current);
+    loggedTimer.current = setTimeout(() => setLogged(false), 2000);
+  }
+
   const repsNum = reps === "" ? null : Number(reps);
   const holdNum = hold === "" ? null : Number(hold);
   const canLog =
@@ -99,6 +104,7 @@ export default function BottomSheet({ branch, phase, onClose }) {
     e.preventDefault();
     if (!canLog) return;
     logSetToStore({
+      movementId: phase.id,
       branchId: branch.id,
       phase: phase.phase,
       reps: repsNum,
@@ -108,13 +114,58 @@ export default function BottomSheet({ branch, phase, onClose }) {
     setReps("");
     setHold("");
     setNote("");
-    setLogged(true);
-    clearTimeout(loggedTimer.current);
-    loggedTimer.current = setTimeout(() => setLogged(false), 2000);
+    confirmLogged();
+  }
+
+  function repeatLast() {
+    if (!lastSet) return;
+    logSetToStore({
+      movementId: phase.id,
+      branchId: branch.id,
+      phase: phase.phase,
+      reps: lastSet.reps,
+      holdSeconds: lastSet.holdSeconds,
+      note: lastSet.note,
+    });
+    confirmLogged();
   }
 
   const baseTranslate =
     snap === "full" ? "0px" : `calc(100% - ${PARTIAL_HEIGHT}px)`;
+
+  const repsField = (
+    <label className="block">
+      <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
+        Reps
+      </span>
+      <input
+        type="number"
+        inputMode="numeric"
+        min="0"
+        placeholder={isHold ? "—" : "0"}
+        value={reps}
+        onChange={(e) => setReps(e.target.value)}
+        className={inputClass}
+      />
+    </label>
+  );
+
+  const holdField = (
+    <label className="block">
+      <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
+        Hold (sec)
+      </span>
+      <input
+        type="number"
+        inputMode="numeric"
+        min="0"
+        placeholder={isHold ? "0" : "—"}
+        value={hold}
+        onChange={(e) => setHold(e.target.value)}
+        className={inputClass}
+      />
+    </label>
+  );
 
   return (
     <div className="fixed inset-0 z-50">
@@ -127,7 +178,7 @@ export default function BottomSheet({ branch, phase, onClose }) {
 
       {/* Sheet */}
       <div
-        className={`absolute inset-x-0 bottom-0 mx-auto flex h-[85dvh] max-w-lg flex-col rounded-t-3xl border border-b-0 border-[#2a2000] bg-[#0a0700] shadow-[0_-8px_40px_rgba(212,175,55,0.08)] ${
+        className={`absolute inset-x-0 bottom-0 mx-auto flex h-[88dvh] max-w-lg flex-col rounded-t-3xl border border-b-0 border-[#2a2000] bg-[#0a0700] shadow-[0_-8px_40px_rgba(212,175,55,0.08)] ${
           dragging ? "" : "transition-transform duration-300 ease-out"
         }`}
         style={{
@@ -148,17 +199,13 @@ export default function BottomSheet({ branch, phase, onClose }) {
           <div className="h-1.5 w-12 rounded-full bg-[#3d3000]" />
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 pb-10">
-          {/* Header / quick stats — visible in partial state */}
+        <div className="flex-1 overflow-y-auto px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
+          {/* Header — visible in partial state */}
           <div className="flex items-start justify-between gap-4">
             <div>
-              <p
-                className={`text-xs font-semibold uppercase tracking-widest ${
-                  isActive ? "text-[#D4AF37]" : "text-[#8a7040]"
-                }`}
-              >
+              <p className="text-xs font-semibold uppercase tracking-widest text-[#D4AF37]">
                 {branch.name} · Phase {phase.phase} —{" "}
-                {PHASE_LABELS[phase.phase]}
+                {phase.phase === 6 ? "The Skill" : PHASE_LABELS[phase.phase]}
               </p>
               <h2 className="mt-1 text-2xl font-bold text-white">
                 {phase.name}
@@ -184,39 +231,43 @@ export default function BottomSheet({ branch, phase, onClose }) {
             ) : (
               <>Requires: none — this is where the journey begins.</>
             )}
+            {phase.target !== null && (
+              <>
+                {" "}
+                · Target:{" "}
+                <span className="text-white">
+                  {phase.target}
+                  {isHold ? "s" : " reps"}
+                </span>
+              </>
+            )}
           </p>
 
+          {/* Repeat last set — the fastest path on the gym floor */}
+          {hydrated && lastSet && (
+            <button
+              type="button"
+              onClick={repeatLast}
+              className={`mt-5 w-full rounded-xl py-3 text-center font-semibold transition-colors duration-200 ${
+                logged
+                  ? "bg-[#D4AF37] text-black"
+                  : "bg-[#D4AF37] text-black shadow-[0_0_20px_rgba(212,175,55,0.3)] active:brightness-90"
+              }`}
+            >
+              {logged
+                ? "✓ Set logged"
+                : `Repeat last set · ${formatSetMetric(lastSet, phase.mode)}`}
+            </button>
+          )}
+
           {/* Log a set */}
-          <form onSubmit={logSet} className="mt-5">
+          <form
+            onSubmit={logSet}
+            className={hydrated && lastSet ? "mt-3" : "mt-5"}
+          >
             <div className="grid grid-cols-2 gap-3">
-              <label className="block">
-                <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
-                  Reps
-                </span>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min="0"
-                  placeholder="0"
-                  value={reps}
-                  onChange={(e) => setReps(e.target.value)}
-                  className={inputClass}
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
-                  Hold (sec)
-                </span>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min="0"
-                  placeholder="—"
-                  value={hold}
-                  onChange={(e) => setHold(e.target.value)}
-                  className={inputClass}
-                />
-              </label>
+              {isHold ? holdField : repsField}
+              {isHold ? repsField : holdField}
             </div>
             <input
               type="text"
@@ -229,18 +280,18 @@ export default function BottomSheet({ branch, phase, onClose }) {
               type="submit"
               disabled={!canLog && !logged}
               className={`mt-3 w-full rounded-xl py-3 text-center font-semibold transition-colors duration-200 ${
-                logged
+                logged && !lastSet
                   ? "bg-[#D4AF37] text-black"
                   : canLog
                     ? "border border-[#D4AF37]/60 bg-[#1a1400] text-white active:bg-[#2a2000]"
                     : "border border-[#2a2000] bg-[#0d0900] text-[#5a4a20]"
               }`}
             >
-              {logged ? "✓ Set logged" : "Log set"}
+              {logged && !lastSet ? "✓ Set logged" : "Log set"}
             </button>
           </form>
 
-          {/* History for this phase */}
+          {/* History for this movement */}
           <div className="mt-8 border-t border-[#2a2000] pt-6">
             <h3 className="text-sm font-semibold uppercase tracking-widest text-[#8a7040]">
               Logged sets{" "}
@@ -250,7 +301,7 @@ export default function BottomSheet({ branch, phase, onClose }) {
             </h3>
             {!hydrated || history.length === 0 ? (
               <p className="mt-2 text-sm text-[#5a4a20]">
-                Nothing logged yet for this phase.
+                Nothing logged yet for this movement.
               </p>
             ) : (
               <ul className="mt-3 space-y-2">
@@ -261,13 +312,7 @@ export default function BottomSheet({ branch, phase, onClose }) {
                   >
                     <div className="min-w-0">
                       <p className="text-sm text-white">
-                        {s.reps !== null && <span>{s.reps} reps</span>}
-                        {s.reps !== null && s.holdSeconds !== null && (
-                          <span className="text-[#5a4a20]"> · </span>
-                        )}
-                        {s.holdSeconds !== null && (
-                          <span>{s.holdSeconds}s hold</span>
-                        )}
+                        {formatSetMetric(s, phase.mode)}
                       </p>
                       {s.note && (
                         <p className="mt-0.5 truncate text-xs text-[#b8a060]">
