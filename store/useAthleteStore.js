@@ -3,11 +3,15 @@
 import { useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import {
+  DEFAULT_TRAINING_SPLIT,
+  normalizeTrainingSplit,
+} from "@/data/trainingSplit";
 
 // The athlete's local profile. No auth yet — this is the client-side shape
 // that the future Supabase `athletes` row will mirror.
 //
-//   { name, sex ('male' | 'female' | null — body model for the heatmap; null falls back to male), goal: { presetId (nullable), text (free text, may be "") }, onboardedAt }
+//   { name, sex ('male' | 'female' | null), goal, trainingSplit, onboardedAt }
 
 export const useAthleteStore = create(
   persist(
@@ -15,6 +19,7 @@ export const useAthleteStore = create(
       name: "",
       sex: null,
       goal: null,
+      trainingSplit: normalizeTrainingSplit(DEFAULT_TRAINING_SPLIT),
       onboardedAt: null,
 
       setName: (name) => set({ name: name.trim() }),
@@ -24,11 +29,33 @@ export const useAthleteStore = create(
       setGoal: ({ presetId = null, text = "" }) =>
         set({ goal: { presetId, text: text.trim() } }),
 
+      setTrainingSplit: (trainingSplit) =>
+        set({ trainingSplit: normalizeTrainingSplit(trainingSplit) }),
+
       completeOnboarding: () => set({ onboardedAt: new Date().toISOString() }),
 
-      reset: () => set({ name: "", sex: null, goal: null, onboardedAt: null }),
+      reset: () =>
+        set({
+          name: "",
+          sex: null,
+          goal: null,
+          trainingSplit: normalizeTrainingSplit(DEFAULT_TRAINING_SPLIT),
+          onboardedAt: null,
+        }),
     }),
-    { name: "athlete-profile-v1" },
+    {
+      name: "athlete-profile-v1",
+      version: 2,
+      migrate: (persisted) => {
+        const profile = persisted ?? {};
+        return {
+          ...profile,
+          trainingSplit: normalizeTrainingSplit(
+            profile.trainingSplit ?? DEFAULT_TRAINING_SPLIT,
+          ),
+        };
+      },
+    },
   ),
 );
 

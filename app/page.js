@@ -7,13 +7,9 @@
 
 import { useMemo, useState } from "react";
 import { APP_NAME } from "@/config";
-import {
-  BRANCHES,
-  BRANCH_ORDER,
-  PHASE_LABELS,
-  getBenchmark,
-} from "@/data/branches";
+import { BRANCHES, BRANCH_ORDER, PHASE_LABELS } from "@/data/branches";
 import { getGoalLabel } from "@/data/goals";
+import { getScheduleForDate } from "@/data/trainingSplit";
 import BottomSheet from "@/components/BottomSheet";
 import { useSessionStore, useHydrated } from "@/store/useSessionStore";
 import { useAthleteStore } from "@/store/useAthleteStore";
@@ -34,8 +30,14 @@ export default function HomeScreen() {
 
   const athleteName = useAthleteStore((s) => s.name);
   const goalLabel = getGoalLabel(useAthleteStore((s) => s.goal));
+  const trainingSplit = useAthleteStore((s) => s.trainingSplit);
 
   const hydrated = useHydrated();
+  const todaySchedule = useMemo(
+    () => getScheduleForDate(trainingSplit),
+    [trainingSplit],
+  );
+  const scheduledBranchIds = todaySchedule.branchIds;
   const allSets = useSessionStore((s) => s.sets);
   const sets = useMemo(() => (hydrated ? allSets : []), [hydrated, allSets]);
 
@@ -56,18 +58,13 @@ export default function HomeScreen() {
   }
 
   function onContinue() {
-    if (continueTarget) {
-      openPhase(
-        continueTarget.branchId,
-        continueTarget.phase,
-        continueTarget.movement?.id,
-      );
-    } else {
-      openPhase("push", BRANCHES.push.phases[0]);
-    }
+    if (!continueTarget) return;
+    openPhase(
+      continueTarget.branchId,
+      continueTarget.phase,
+      continueTarget.movement?.id,
+    );
   }
-
-  const startBenchmark = getBenchmark("push", 1);
 
   const todayLabel = new Date().toLocaleDateString(undefined, {
     weekday: "short",
@@ -106,24 +103,66 @@ export default function HomeScreen() {
             ? "No sets logged yet."
             : `${today.length} ${today.length === 1 ? "set" : "sets"} · ${todayBranches.join(", ")}`}
         </p>
-        <button
-          onClick={onContinue}
-          className="mt-4 flex w-full items-center gap-3 rounded-xl bg-[#D4AF37] px-4 py-3 text-left text-black shadow-[0_0_24px_rgba(212,175,55,0.3)] transition active:scale-[0.99]"
-        >
-          <span className="text-lg leading-none" aria-hidden="true">
-            ▶
+        <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#2a2000] pt-3">
+          <span className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
+            On your split
           </span>
-          <span className="min-w-0">
-            <span className="block text-xs font-bold uppercase tracking-widest opacity-70">
-              {continueTarget ? "Continue" : "Start here"}
-            </span>
-            <span className="block truncate font-semibold">
-              {continueTarget
-                ? `${continueTarget.branch.name} · Phase ${continueTarget.phase.phase} — ${continueTarget.movement?.name ?? ""}`
-                : `Push · Phase 1 — ${startBenchmark.name}`}
-            </span>
+          <span className="text-right text-sm font-medium text-[#D4AF37]">
+            {scheduledBranchIds.length
+              ? scheduledBranchIds.map((id) => BRANCHES[id].name).join(" + ")
+              : todaySchedule.isUnscheduled
+                ? "Not set"
+                : "Rest day"}
           </span>
-        </button>
+        </div>
+        {scheduledBranchIds.length > 0 ? (
+          <div
+            className={`mt-4 grid gap-2 ${
+              scheduledBranchIds.length === 1 ? "grid-cols-1" : "grid-cols-2"
+            }`}
+          >
+            {scheduledBranchIds.map((id) => {
+              const phaseNumber = currentPhaseFor(sets, id);
+              return (
+                <button
+                  key={id}
+                  onClick={() =>
+                    openPhase(id, BRANCHES[id].phases[phaseNumber - 1])
+                  }
+                  className="rounded-xl bg-[#D4AF37] px-3 py-3 text-left text-black shadow-[0_0_24px_rgba(212,175,55,0.3)] transition active:scale-[0.99]"
+                >
+                  <span className="block text-xs font-bold uppercase tracking-widest opacity-70">
+                    Open {BRANCHES[id].name}
+                  </span>
+                  <span className="mt-0.5 block truncate font-semibold">
+                    Phase {phaseNumber}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          continueTarget && (
+            <button
+              onClick={onContinue}
+              className="mt-4 flex w-full items-center gap-3 rounded-xl bg-[#D4AF37] px-4 py-3 text-left text-black shadow-[0_0_24px_rgba(212,175,55,0.3)] transition active:scale-[0.99]"
+            >
+              <span className="text-lg leading-none" aria-hidden="true">
+                ▶
+              </span>
+              <span className="min-w-0">
+                <span className="block text-xs font-bold uppercase tracking-widest opacity-70">
+                  Continue last movement
+                </span>
+                <span className="block truncate font-semibold">
+                  {continueTarget.branch.name} · Phase{" "}
+                  {continueTarget.phase.phase} —{" "}
+                  {continueTarget.movement?.name ?? ""}
+                </span>
+              </span>
+            </button>
+          )
+        )}
       </section>
 
       {/* Branch switcher */}
@@ -245,7 +284,7 @@ export default function HomeScreen() {
                     {variations > 0 && (
                       <span className="ml-2 text-xs font-normal text-[#5a4a20]">
                         +{variations}{" "}
-                        {variations === 1 ? "variation" : "variations"}
+                        {variations === 1 ? "workout" : "workouts"}
                       </span>
                     )}
                   </span>

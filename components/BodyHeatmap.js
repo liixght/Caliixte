@@ -78,7 +78,7 @@ export default function BodyHeatmap({ tiers, sex }) {
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
         {HEAT_LEGEND.map(({ color, label }) => (
-          <span className
+          <span
             key={label}
             className="flex items-center gap-1.5 text-xs text-[#8a7040]"
           >

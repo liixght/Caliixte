@@ -5,7 +5,7 @@
 // stat pills show training volume instead). The body heatmap maps branches to
 // muscle regions; a per-branch snapshot sits where the future radar chart will.
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   BRANCHES,
   BRANCH_ORDER,
@@ -14,6 +14,8 @@ import {
 } from "@/data/branches";
 import { getGoalLabel } from "@/data/goals";
 import BodyHeatmap from "@/components/BodyHeatmap";
+import TrainingSplitEditor from "@/components/TrainingSplitEditor";
+import { cloneTrainingSplit, WEEK_DAYS } from "@/data/trainingSplit";
 import { useSessionStore, useHydrated } from "@/store/useSessionStore";
 import { useAthleteStore } from "@/store/useAthleteStore";
 import {
@@ -39,7 +41,10 @@ export default function ProfileScreen() {
   const athleteSex = useAthleteStore((s) => s.sex);
   const goalLabel = getGoalLabel(useAthleteStore((s) => s.goal));
   const onboardedAt = useAthleteStore((s) => s.onboardedAt);
+  const trainingSplit = useAthleteStore((s) => s.trainingSplit);
+  const setTrainingSplit = useAthleteStore((s) => s.setTrainingSplit);
   const resetAthlete = useAthleteStore((s) => s.reset);
+  const [splitDraft, setSplitDraft] = useState(null);
 
   const hydrated = useHydrated();
   const allSets = useSessionStore((s) => s.sets);
@@ -127,6 +132,83 @@ export default function ProfileScreen() {
         <div className="mt-4">
           <BodyHeatmap tiers={heat.tiers} sex={athleteSex} />
         </div>
+      </section>
+
+      {/* Weekly training split */}
+      <section className="mt-4 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
+              Weekly split
+            </p>
+            <p className="mt-1 text-xs text-[#5a4a20]">
+              Up to two branches can be scheduled per day.
+            </p>
+          </div>
+          {!splitDraft && (
+            <button
+              type="button"
+              onClick={() => setSplitDraft(cloneTrainingSplit(trainingSplit))}
+              className="shrink-0 rounded-lg border border-[#3d3000] px-3 py-2 text-xs font-semibold text-[#D4AF37] active:bg-[#1a1400]"
+            >
+              Edit
+            </button>
+          )}
+        </div>
+
+        {splitDraft ? (
+          <>
+            <div className="mt-4 max-h-[55dvh] overflow-y-auto pr-1">
+              <TrainingSplitEditor
+                value={splitDraft}
+                onChange={setSplitDraft}
+              />
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setSplitDraft(null)}
+                className="rounded-xl border border-[#3d3000] py-3 text-sm font-semibold text-[#b8a060] active:bg-[#1a1400]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTrainingSplit(splitDraft);
+                  setSplitDraft(null);
+                }}
+                className="rounded-xl bg-[#D4AF37] py-3 text-sm font-semibold text-black active:brightness-90"
+              >
+                Save split
+              </button>
+            </div>
+          </>
+        ) : (
+          <ul className="mt-3 divide-y divide-[#2a2000]">
+            {WEEK_DAYS.map((day) => {
+              const assignment = trainingSplit?.[day.id];
+              const branches = Array.isArray(assignment)
+                ? assignment.map((id) => BRANCHES[id]?.name).filter(Boolean)
+                : [];
+              return (
+                <li
+                  key={day.id}
+                  className="flex items-center justify-between gap-3 py-2"
+                >
+                  <span className="text-sm text-white">{day.label}</span>
+                  <span className="text-right text-sm text-[#b8a060]">
+                    {assignment === null
+                      ? "Not set"
+                      : branches.length
+                        ? branches.join(" + ")
+                        : "Rest"}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
 
       {/* Branch snapshot */}

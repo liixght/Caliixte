@@ -8,9 +8,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { APP_NAME, APP_TAGLINE } from "@/config";
 import { GOAL_PRESETS } from "@/data/goals";
+import TrainingSplitEditor from "@/components/TrainingSplitEditor";
+import { cloneTrainingSplit } from "@/data/trainingSplit";
 import { useAthleteStore } from "@/store/useAthleteStore";
 
-const STEPS = ["pitch", "name", "journey", "body", "goal"];
+const STEPS = ["pitch", "name", "journey", "body", "goal", "split"];
 
 const primaryBtn =
   "w-full rounded-xl bg-[#D4AF37] py-3.5 text-center font-semibold text-black shadow-[0_0_24px_rgba(212,175,55,0.35)] transition active:scale-[0.98] disabled:bg-[#1a1400] disabled:text-[#5a4a20] disabled:shadow-none";
@@ -26,9 +28,14 @@ export default function OnboardingPage() {
   const [presetId, setPresetId] = useState(null);
   const [goalText, setGoalText] = useState("");
 
-  const { setName, setSex, setGoal, completeOnboarding } = useAthleteStore();
+  const { setName, setSex, setGoal, setTrainingSplit, completeOnboarding } =
+    useAthleteStore();
   const name = useAthleteStore((s) => s.name);
   const sex = useAthleteStore((s) => s.sex);
+  const savedSplit = useAthleteStore((s) => s.trainingSplit);
+  const [splitDraft, setSplitDraft] = useState(() =>
+    cloneTrainingSplit(savedSplit),
+  );
 
   const current = STEPS[step];
   const next = () => setStep((s) => Math.min(s + 1, STEPS.length - 1));
@@ -40,10 +47,15 @@ export default function OnboardingPage() {
     next();
   }
 
-  function finish(withGoal) {
+  function continueFromGoal(withGoal) {
     if (withGoal && (presetId || goalText.trim())) {
       setGoal({ presetId, text: goalText });
     }
+    next();
+  }
+
+  function finishOnboarding() {
+    setTrainingSplit(splitDraft);
     completeOnboarding();
     router.replace("/");
   }
@@ -206,17 +218,38 @@ export default function OnboardingPage() {
             />
 
             <button
-              onClick={() => finish(true)}
+              onClick={() => continueFromGoal(true)}
               disabled={!presetId && !goalText.trim()}
               className={`${primaryBtn} mt-6`}
             >
               Set my goal
             </button>
             <button
-              onClick={() => finish(false)}
+              onClick={() => continueFromGoal(false)}
               className={`${ghostBtn} mt-2`}
             >
               Skip for now
+            </button>
+          </section>
+        )}
+
+        {current === "split" && (
+          <section>
+            <h1 className="text-3xl font-bold text-white">
+              Choose your training split
+            </h1>
+            <p className="mt-2 text-[#8a7040]">
+              Set the days for each branch. You can change this later from your
+              profile.
+            </p>
+            <div className="mt-6 max-h-[50dvh] overflow-y-auto pr-1">
+              <TrainingSplitEditor
+                value={splitDraft}
+                onChange={setSplitDraft}
+              />
+            </div>
+            <button onClick={finishOnboarding} className={`${primaryBtn} mt-6`}>
+              Save split & continue
             </button>
           </section>
         )}
