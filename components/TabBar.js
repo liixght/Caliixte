@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const TABS = [
   { href: "/", label: "Branch", icon: "▲" },
   { href: "/constellation", label: "Constellation", icon: "✦" },
+  { href: "/profile", label: "Profile", icon: "◉" },
 ];
 
 export default function TabBar() {

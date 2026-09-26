@@ -1,6 +1,7 @@
 "use client";
 
-// Onboarding: pitch -> name -> "legendary journey" -> optional goal -> Branch view.
+// Onboarding: pitch -> name -> "legendary journey" -> body (male/female figure
+// for the profile heatmap) -> optional goal -> Branch view.
 // Local only (Zustand + localStorage). No auth.
 
 import { useState } from "react";
@@ -9,7 +10,7 @@ import { APP_NAME, APP_TAGLINE } from "@/config";
 import { GOAL_PRESETS } from "@/data/goals";
 import { useAthleteStore } from "@/store/useAthleteStore";
 
-const STEPS = ["pitch", "name", "journey", "goal"];
+const STEPS = ["pitch", "name", "journey", "body", "goal"];
 
 const primaryBtn =
   "w-full rounded-xl bg-[#D4AF37] py-3.5 text-center font-semibold text-black shadow-[0_0_24px_rgba(212,175,55,0.35)] transition active:scale-[0.98] disabled:bg-[#1a1400] disabled:text-[#5a4a20] disabled:shadow-none";
@@ -25,8 +26,9 @@ export default function OnboardingPage() {
   const [presetId, setPresetId] = useState(null);
   const [goalText, setGoalText] = useState("");
 
-  const { setName, setGoal, completeOnboarding } = useAthleteStore();
+  const { setName, setSex, setGoal, completeOnboarding } = useAthleteStore();
   const name = useAthleteStore((s) => s.name);
+  const sex = useAthleteStore((s) => s.sex);
 
   const current = STEPS[step];
   const next = () => setStep((s) => Math.min(s + 1, STEPS.length - 1));
@@ -60,10 +62,13 @@ export default function OnboardingPage() {
         ))}
       </div>
 
-      <div key={current} className="fade-up flex flex-1 flex-col justify-center">
+      <div
+        key={current}
+        className="fade-up flex flex-1 flex-col justify-center"
+      >
         {current === "pitch" && (
           <section>
-            <p className="text-sm font-bold uppercase tracking-[0.3em] text-[#D4AF37]">
+            <p className="text-sm font-bold uppercase tracking-[0.3em] text-[#D4AF37] select-none">
               {APP_NAME}
             </p>
             <h1 className="mt-4 text-4xl font-bold leading-tight text-white">
@@ -84,7 +89,9 @@ export default function OnboardingPage() {
             <h1 className="text-3xl font-bold text-white">
               What should we call you?
             </h1>
-            <p className="mt-2 text-[#8a7040]">Your name, as it will be written in the archive.</p>
+            <p className="mt-2 text-[#8a7040]">
+              Your name, as it will be written in the archive.
+            </p>
             <input
               autoFocus
               type="text"
@@ -114,6 +121,47 @@ export default function OnboardingPage() {
               <span className="text-[#D4AF37]">{name}</span>.
             </h1>
             <button onClick={next} className={`${primaryBtn} mt-10`}>
+              Continue
+            </button>
+          </section>
+        )}
+
+        {current === "body" && (
+          <section>
+            <h1 className="text-3xl font-bold text-white">
+              How is your form carved?
+            </h1>
+            <p className="mt-2 text-[#8a7040]">
+              Chooses the figure lit up on your progress heatmap.
+            </p>
+            <div className="mt-8 grid grid-cols-2 gap-3">
+              {[
+                { value: "male", label: "Male" },
+                { value: "female", label: "Female" },
+              ].map((option) => {
+                const active = sex === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => setSex(option.value)}
+                    aria-pressed={active}
+                    className={`rounded-xl border px-3 py-6 text-center text-lg font-semibold transition-colors ${
+                      active
+                        ? "border-[#D4AF37] bg-[#1a1400] text-[#D4AF37] shadow-[0_0_24px_rgba(212,175,55,0.2)]"
+                        : "border-[#2a2000] bg-[#0d0900] text-[#b8a060]"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              onClick={next}
+              disabled={!sex}
+              className={`${primaryBtn} mt-8`}
+            >
               Continue
             </button>
           </section>
@@ -164,7 +212,10 @@ export default function OnboardingPage() {
             >
               Set my goal
             </button>
-            <button onClick={() => finish(false)} className={`${ghostBtn} mt-2`}>
+            <button
+              onClick={() => finish(false)}
+              className={`${ghostBtn} mt-2`}
+            >
               Skip for now
             </button>
           </section>

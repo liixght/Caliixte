@@ -38,3 +38,23 @@ body {
 .fade-up {
     animation: fade-up 350ms ease-out both;
 }
+
+/* Body heatmap (@mjcdev/react-body-highlighter): the library emits fixed-size
+   SVGs (width/height attrs) with flat, stroke-less muscle paths, which turn to
+   mush on a near-black background. Make them responsive, give every muscle a
+   thin dark separation stroke, and add a soft gold ambient glow.
+   Muscle paths carry an id (their slug); the body-outline paths don't, so
+   [id] keeps the outline's own stroke intact. */
+.heatmap-model svg {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    filter: drop-shadow(0 0 14px rgba(212, 175, 55, 0.08));
+}
+
+.heatmap-model path[id] {
+    stroke: #000000;
+    stroke-width: 2;
+    stroke-linejoin: round;
+    cursor: default !important;
+}

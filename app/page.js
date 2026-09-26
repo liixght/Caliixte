@@ -34,7 +34,6 @@ export default function HomeScreen() {
 
   const athleteName = useAthleteStore((s) => s.name);
   const goalLabel = getGoalLabel(useAthleteStore((s) => s.goal));
-  const resetAthlete = useAthleteStore((s) => s.reset);
 
   const hydrated = useHydrated();
   const allSets = useSessionStore((s) => s.sets);
@@ -79,8 +78,8 @@ export default function HomeScreen() {
   return (
     <main className="mx-auto max-w-lg px-5 pb-32 pt-6">
       {/* Compact header */}
-      <header className="flex items-start justify-between gap-4">
-        <p className="pt-1 text-xs font-bold uppercase tracking-[0.3em] text-[#D4AF37]">
+      <header className="flex items-start justify-between gap-4 select-none">
+        <p className="pt-1 text-xs font-bold uppercase tracking-[0.3em] text-[#D4AF37] select-none">
           {APP_NAME}
         </p>
         {athleteName && (
@@ -264,15 +263,6 @@ export default function HomeScreen() {
           );
         })}
       </ol>
-
-      {process.env.NODE_ENV === "development" && (
-        <button
-          onClick={resetAthlete}
-          className="mt-6 w-full text-center text-xs text-[#3d3000] active:text-[#8a7040]"
-        >
-          Reset profile (dev only)
-        </button>
-      )}
 
       {selected && (
         <BottomSheet
