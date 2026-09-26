@@ -11,7 +11,8 @@ import { useCallback, useMemo, useState } from "react";
 import { ReactFlow, Background } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
-import { APP_NAME } from "@/config";
+import { APP_NAME, BRAND_COLOR_GOLD, BRAND_COLOR_LIGHT_ACCENT } from "@/config";
+import { useAthleteStore } from "@/store/useAthleteStore";
 import {
   BRANCHES,
   BRANCH_ORDER,
@@ -20,9 +21,20 @@ import {
 } from "@/data/branches";
 import { nodeTypes } from "@/components/constellation-nodes";
 import BottomSheet from "@/components/BottomSheet";
+import WorkoutRunner from "@/components/WorkoutRunner";
 
-const GOLD = "#D4AF37";
-const LINE = "#3d3000"; // thin, warm dark gold line
+const GRAPH_PALETTES = {
+  dark: {
+    accent: BRAND_COLOR_GOLD,
+    line: "#403C35",
+    background: "#403C35",
+  },
+  light: {
+    accent: BRAND_COLOR_LIGHT_ACCENT,
+    line: "#DED8CE",
+    background: "#E2DCD2",
+  },
+};
 
 // Fixed direction per branch. Horizontal tracks use wider spacing because
 // their labels sit beside the node rather than beneath it.
@@ -33,7 +45,8 @@ const TRACKS = {
   core: { dir: "right", dx: 1, dy: 0, spacing: 200, from: "right" },
 };
 
-function buildGraph() {
+function buildGraph(theme) {
+  const palette = GRAPH_PALETTES[theme === "light" ? "light" : "dark"];
   const nodes = [
     { id: "you", type: "center", position: { x: 0, y: 0 }, draggable: false },
   ];
@@ -69,7 +82,10 @@ function buildGraph() {
         sourceHandle: first ? track.from : undefined,
         target: id,
         type: "straight",
-        style: { stroke: first ? GOLD : LINE, strokeWidth: 1.5 },
+        style: {
+          stroke: first ? palette.accent : palette.line,
+          strokeWidth: 1.5,
+        },
       });
     });
 
@@ -92,8 +108,10 @@ function buildGraph() {
 }
 
 export default function ConstellationScreen() {
-  const { nodes, edges } = useMemo(() => buildGraph(), []);
+  const theme = useAthleteStore((state) => state.theme);
+  const { nodes, edges } = useMemo(() => buildGraph(theme), [theme]);
   const [selected, setSelected] = useState(null);
+  const [activeWorkout, setActiveWorkout] = useState(null);
 
   const onNodeClick = useCallback((_event, node) => {
     if (node.type === "phase") {
@@ -103,6 +121,11 @@ export default function ConstellationScreen() {
       });
     }
   }, []);
+
+  function startPhaseWorkout({ branchId, phaseNumber }) {
+    setSelected(null);
+    setActiveWorkout({ branchId, phaseNumber });
+  }
 
   return (
     <main className="h-dvh pb-16">
@@ -131,7 +154,13 @@ export default function ConstellationScreen() {
         proOptions={{ hideAttribution: false }}
         style={{ background: "transparent" }}
       >
-        <Background color="#2a2000" gap={28} size={1.5} />
+        <Background
+          color={
+            GRAPH_PALETTES[theme === "light" ? "light" : "dark"].background
+          }
+          gap={28}
+          size={1.5}
+        />
       </ReactFlow>
 
       {selected && (
@@ -140,6 +169,14 @@ export default function ConstellationScreen() {
           branch={BRANCHES[selected.branchId]}
           phase={selected.phase}
           onClose={() => setSelected(null)}
+          onStartWorkout={startPhaseWorkout}
+        />
+      )}
+      {activeWorkout && (
+        <WorkoutRunner
+          branchId={activeWorkout.branchId}
+          phaseNumber={activeWorkout.phaseNumber}
+          onClose={() => setActiveWorkout(null)}
         />
       )}
     </main>

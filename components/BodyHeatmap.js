@@ -4,8 +4,7 @@
 // @mjcdev/react-body-highlighter (MIT — web port of react-native-body-highlighter,
 // which has both MALE and FEMALE models; the previous library was male-only).
 // Muscle regions map to the four foundation branches (this app logs sets per
-// branch, not per muscle) and light up in GOLD INTENSITY by recency —
-// palette rule: gold only, brightness carries the meaning.
+// branch, not per muscle) and light up in warm neutral intensity by recency.
 //
 //   hot  = trained today          warm = 1–3 days ago
 //   cool = 4–7 days ago           idle = 8+ days / never
@@ -15,22 +14,23 @@
 //   sex    'male' | 'female' | null (falls back to male)
 
 import Body from "@mjcdev/react-body-highlighter";
+import { BRAND_COLOR_GOLD, BRAND_COLOR_LIGHT_ACCENT } from "@/config";
+import { useAthleteStore } from "@/store/useAthleteStore";
 
 // The library colors a part as colors[intensity - 1]. Recency tiers are
 // encoded as intensities; every part is passed explicitly because unlisted
 // parts fall back to the library's slate-grey defaults (off-palette).
 const TIER_INTENSITY = { idle: 1, cool: 2, warm: 3, hot: 4 };
-
-// Flat hexes (no opacity support): gold blended toward the #1a1400 surface.
-const IDLE_BODY = "#1a1400";
-const COLORS = [IDLE_BODY, "#3f330b", "#8a7223", "#D4AF37"]; // idle, cool, warm, hot
-
-export const HEAT_LEGEND = [
-  { color: COLORS[3], label: "Today" },
-  { color: COLORS[2], label: "1–3 days" },
-  { color: COLORS[1], label: "4–7 days" },
-  { color: COLORS[0], label: "Resting" },
-];
+const PALETTES = {
+  dark: {
+    colors: ["#24211D", "#70562F", "#B28C46", BRAND_COLOR_GOLD],
+    border: "#726044",
+  },
+  light: {
+    colors: ["#D6CFC3", "#B4A17F", "#94713D", BRAND_COLOR_LIGHT_ACCENT],
+    border: "#86755A",
+  },
+};
 
 // Which of the library's body-part slugs each branch lights up.
 // ("deltoids" is a single slug covering front+rear — assigned to Push.)
@@ -62,12 +62,20 @@ function toModelData(tiers) {
 }
 
 export default function BodyHeatmap({ tiers, sex }) {
+  const theme = useAthleteStore((state) => state.theme);
+  const { colors, border } = PALETTES[theme === "light" ? "light" : "dark"];
+  const legend = [
+    { color: colors[3], label: "Today" },
+    { color: colors[2], label: "1–3 days" },
+    { color: colors[1], label: "4–7 days" },
+    { color: colors[0], label: "Resting" },
+  ];
   const data = toModelData(tiers);
   const modelProps = {
     data,
-    colors: COLORS,
+    colors,
     gender: sex === "female" ? "female" : "male",
-    border: "#3d3000",
+    border,
   };
 
   return (
@@ -77,7 +85,7 @@ export default function BodyHeatmap({ tiers, sex }) {
         <Body side="back" {...modelProps} />
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-        {HEAT_LEGEND.map(({ color, label }) => (
+        {legend.map(({ color, label }) => (
           <span
             key={label}
             className="flex items-center gap-1.5 text-xs text-[#8a7040]"

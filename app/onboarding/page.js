@@ -239,8 +239,7 @@ export default function OnboardingPage() {
               Choose your training split
             </h1>
             <p className="mt-2 text-[#8a7040]">
-              Set the days for each branch. You can change this later from your
-              profile.
+              Set the days for each branch. Or you can leave it as is. <br /> Can be edited later.
             </p>
             <div className="mt-6 max-h-[50dvh] overflow-y-auto pr-1">
               <TrainingSplitEditor

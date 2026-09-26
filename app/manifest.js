@@ -1,4 +1,4 @@
-import { APP_NAME, APP_TAGLINE, BRAND_COLOR_GOLD } from "@/config";
+import { APP_NAME, APP_TAGLINE, APP_THEME_COLOR } from "@/config";
 
 // Served at /manifest.webmanifest. Makes the app installable to the home screen,
 // which is also the prerequisite for iOS push notifications later.
@@ -10,8 +10,8 @@ export default function manifest() {
     start_url: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#000000",
-    theme_color: BRAND_COLOR_GOLD,
+    background_color: APP_THEME_COLOR,
+    theme_color: APP_THEME_COLOR,
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       {

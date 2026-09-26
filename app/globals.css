@@ -3,6 +3,79 @@
 @theme inline {
     --font-sans: var(--font-geist-sans);
     --font-mono: var(--font-geist-mono);
+    --font-display: var(--font-space-grotesk);
+}
+
+:root {
+    color-scheme: dark;
+    --app-canvas: #050505;
+    --app-canvas-gradient: linear-gradient(
+        to bottom,
+        #050505 0%,
+        #080807 55%,
+        #0c0a07 100%
+    );
+    --app-surface: #10100f;
+    --app-surface-raised: #171512;
+    --app-surface-input: #131210;
+    --app-surface-hover: #211d17;
+    --app-border: #29251e;
+    --app-border-strong: #403829;
+    --app-text-primary: #f3eee4;
+    --app-text-secondary: #d0c2aa;
+    --app-text-muted: #a99b84;
+    --app-text-placeholder: #a99b84;
+    --app-accent: #c7a45c;
+    --app-accent-border: #806735;
+    --app-action: #b69a60;
+    --app-action-text: #1c1811;
+    --app-rest-surface: #151e28;
+    --app-rest-border: #2c4053;
+    --app-rest-label: #9bb8d5;
+    --app-rest-text: #c4d8ea;
+    --app-rest-hover: #202e3b;
+    --app-success: #a6c9ad;
+    --app-success-bg: #314a39;
+    --app-success-border: #60836b;
+    --app-heatmap-stroke: #090807;
+    --app-tabbar: rgb(12 11 10 / 94%);
+    --app-shadow: rgb(0 0 0 / 28%);
+}
+
+:root[data-theme="light"] {
+    color-scheme: light;
+    --app-canvas: #e4ded4;
+    --app-canvas-gradient: linear-gradient(
+        to bottom,
+        #e8e2d9 0%,
+        #e4ded4 52%,
+        #ddd6ca 100%
+    );
+    --app-surface: #eee9e0;
+    --app-surface-raised: #e6e0d6;
+    --app-surface-input: #e9e3d9;
+    --app-surface-hover: #dcd4c7;
+    --app-border: #d0c7b8;
+    --app-border-strong: #bdb09b;
+    --app-text-primary: #302a22;
+    --app-text-secondary: #554b3d;
+    --app-text-muted: #706457;
+    --app-text-placeholder: #766d61;
+    --app-accent: #80602b;
+    --app-accent-border: #a18757;
+    --app-action: #c2ad78;
+    --app-action-text: #30261a;
+    --app-rest-surface: #dbe4eb;
+    --app-rest-border: #b8c9d6;
+    --app-rest-label: #4e687e;
+    --app-rest-text: #3e5872;
+    --app-rest-hover: #cfdae3;
+    --app-success: #28633e;
+    --app-success-bg: #dcecdf;
+    --app-success-border: #85ab8b;
+    --app-heatmap-stroke: #e4ded4;
+    --app-tabbar: rgb(238 233 224 / 95%);
+    --app-shadow: rgb(64 52 38 / 8%);
 }
 
 html,
@@ -10,17 +83,174 @@ body {
     min-height: 100dvh;
 }
 
+/* Remove browser-native number steppers so numeric fields match the app theme. */
+input[type="number"] {
+    appearance: textfield;
+    -moz-appearance: textfield;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+/*
+ * Shared warm-neutral theme. These selectors remap the original palette classes
+ * while keeping the palette itself centralized here. New UI should use these
+ * variables directly rather than introducing another set of hex colors.
+ */
+[class~="bg-[#050400]"] {
+    background-color: var(--app-canvas);
+}
+
+[class~="bg-[#0d0900]"] {
+    background-color: var(--app-surface);
+}
+
+[class*="bg-[#0d0900]/50"] {
+    background-color: color-mix(in srgb, var(--app-surface) 50%, transparent);
+}
+
+[class*="bg-[#0d0900]/70"] {
+    background-color: color-mix(in srgb, var(--app-surface) 70%, transparent);
+}
+
+[class~="bg-[#0a0700]"] {
+    background-color: var(--app-surface-raised);
+}
+
+[class~="bg-[#2a2000]"] {
+    background-color: var(--app-border);
+}
+
+[class*="bg-[#D4AF37]/"] {
+    background-color: color-mix(in srgb, var(--app-accent) 24%, transparent);
+}
+
+[class~="bg-[#1a1400]"] {
+    background-color: var(--app-surface-input);
+}
+
+[class~="bg-[#D4AF37]"] {
+    background-color: var(--app-action);
+}
+
+[class*="active:bg-[#1a1400]"]:active {
+    background-color: var(--app-surface-hover);
+}
+
+[class*="disabled:bg-[#1a1400]"]:disabled {
+    background-color: var(--app-surface-hover);
+}
+
+[class~="bg-[#0b1018]"] {
+    background-color: var(--app-rest-surface);
+}
+
+[class*="active:bg-[#172131]"]:active {
+    background-color: var(--app-rest-hover);
+}
+
+[class~="border-[#2a2000]"],
+[class~="border-[#3d3000]"],
+[class*="border-[#2a2000]/"],
+[class*="border-[#3d3000]/"] {
+    border-color: var(--app-border);
+}
+
+[class~="border-[#D4AF37]"],
+[class*="border-[#D4AF37]/"] {
+    border-color: var(--app-accent-border);
+}
+
+[class*="focus:border-[#D4AF37]"]:focus {
+    border-color: var(--app-accent);
+}
+
+[class*="divide-[#2a2000]"] > :not(:last-child) {
+    border-color: var(--app-border);
+}
+
+[class~="text-white"] {
+    color: var(--app-text-primary);
+}
+
+[class~="text-white/70"],
+[class~="text-[#b8a060]"] {
+    color: var(--app-text-secondary);
+}
+
+[class~="text-[#8a7040]"],
+[class~="text-[#5a4a20]"],
+[class~="text-[#3d3000]"] {
+    color: var(--app-text-muted);
+}
+
+[class~="text-[#D4AF37]"] {
+    color: var(--app-accent);
+}
+
+[class*="placeholder:text-[#5a4a20]"]::placeholder {
+    color: var(--app-text-placeholder);
+}
+
+[class*="disabled:text-[#5a4a20]"]:disabled {
+    color: var(--app-text-muted);
+}
+
+[class~="text-[#93c5fd]"] {
+    color: var(--app-rest-label);
+}
+
+[class~="text-[#bfdbfe]"] {
+    color: var(--app-rest-text);
+}
+
+[class~="border-[#263241]"] {
+    border-color: var(--app-rest-border);
+}
+
+[class~="text-emerald-800"] {
+    color: var(--app-success);
+}
+
+[class~="bg-emerald-200"] {
+    background-color: var(--app-success-bg);
+}
+
+[class*="border-emerald-700"] {
+    border-color: var(--app-success-border);
+}
+
+[class~="bg-black/90"] {
+    background-color: var(--app-tabbar);
+}
+
+[class~="text-black"] {
+    color: var(--app-action-text);
+}
+
+[class*="shadow-[0_0_"] {
+    box-shadow: 0 2px 10px var(--app-shadow) !important;
+}
+
+[class*="shadow-[0_-"] {
+    box-shadow: 0 -4px 18px var(--app-shadow) !important;
+}
+
 body {
-    /* Dark gold and black — pure black through warm near-blacks into a deep molten gold undertone */
-    background: linear-gradient(
-        to bottom,
-        #000000 0%,
-        #0a0700 40%,
-        #150f00 100%
-    );
+    background: var(--app-canvas-gradient);
     background-attachment: fixed;
-    color: #ffffff;
+    color: var(--app-text-primary);
     font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+h1,
+h2,
+h3 {
+    font-family: var(--font-space-grotesk), var(--font-geist-sans), sans-serif;
+    letter-spacing: -0.025em;
 }
 
 /* Step transitions in onboarding — plain CSS, no animation library yet. */
@@ -39,21 +269,17 @@ body {
     animation: fade-up 350ms ease-out both;
 }
 
-/* Body heatmap (@mjcdev/react-body-highlighter): the library emits fixed-size
-   SVGs (width/height attrs) with flat, stroke-less muscle paths, which turn to
-   mush on a near-black background. Make them responsive, give every muscle a
-   thin dark separation stroke, and add a soft gold ambient glow.
-   Muscle paths carry an id (their slug); the body-outline paths don't, so
-   [id] keeps the outline's own stroke intact. */
+/* Keep the body heatmap crisp against either warm-neutral canvas.
+   Muscle paths carry ids; the body outline does not, so [id] preserves it. */
 .heatmap-model svg {
     width: 100%;
     height: auto;
     overflow: visible;
-    filter: drop-shadow(0 0 14px rgba(212, 175, 55, 0.08));
+    filter: drop-shadow(0 2px 8px var(--app-shadow));
 }
 
 .heatmap-model path[id] {
-    stroke: #000000;
+    stroke: var(--app-heatmap-stroke);
     stroke-width: 2;
     stroke-linejoin: round;
     cursor: default !important;

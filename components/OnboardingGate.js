@@ -13,9 +13,15 @@ export default function OnboardingGate({ children }) {
   const router = useRouter();
   const hydrated = useAthleteHydrated();
   const onboardedAt = useAthleteStore((s) => s.onboardedAt);
+  const theme = useAthleteStore((s) => s.theme);
 
   const onOnboarding = pathname.startsWith("/onboarding");
   const needsRedirect = hydrated && !onboardedAt && !onOnboarding;
+
+  useEffect(() => {
+    document.documentElement.dataset.theme =
+      theme === "light" ? "light" : "dark";
+  }, [theme]);
 
   useEffect(() => {
     if (needsRedirect) router.replace("/onboarding");

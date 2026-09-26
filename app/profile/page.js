@@ -43,8 +43,11 @@ export default function ProfileScreen() {
   const onboardedAt = useAthleteStore((s) => s.onboardedAt);
   const trainingSplit = useAthleteStore((s) => s.trainingSplit);
   const setTrainingSplit = useAthleteStore((s) => s.setTrainingSplit);
+  const theme = useAthleteStore((s) => s.theme);
+  const setTheme = useAthleteStore((s) => s.setTheme);
   const resetAthlete = useAthleteStore((s) => s.reset);
   const [splitDraft, setSplitDraft] = useState(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const hydrated = useHydrated();
   const allSets = useSessionStore((s) => s.sets);
@@ -81,11 +84,73 @@ export default function ProfileScreen() {
 
   return (
     <main className="mx-auto max-w-lg px-5 pb-32 pt-6">
-      <header>
-        <h1 className="text-center text-lg font-semibold text-white">
-          My Progress
-        </h1>
+      <header className="flex items-center justify-between">
+        <span aria-hidden="true" className="h-10 w-10" />
+        <h1 className="text-lg font-semibold text-white">My Progress</h1>
+        <button
+          type="button"
+          aria-label="Settings"
+          aria-expanded={settingsOpen}
+          onClick={() => setSettingsOpen((open) => !open)}
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-[#2a2000] bg-[#0d0900] text-[#b8a060] transition-colors active:bg-[#1a1400]"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="h-5 w-5"
+          >
+            <path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3" />
+            <path d="M2 14h4m4-6h4m4 8h4" />
+          </svg>
+        </button>
       </header>
+
+      {settingsOpen && (
+        <section
+          aria-label="Settings"
+          className="mt-4 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-white">Settings</p>
+              <p className="mt-1 text-xs text-[#8a7040]">Appearance</p>
+            </div>
+            <button
+              type="button"
+              aria-label="Close settings"
+              onClick={() => setSettingsOpen(false)}
+              className="rounded-full px-2 py-1 text-[#b8a060] active:bg-[#1a1400]"
+            >
+              ×
+            </button>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {["dark", "light"].map((mode) => {
+              const active = theme === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setTheme(mode)}
+                  className={`rounded-xl border px-3 py-3 text-sm font-medium capitalize transition-colors ${
+                    active
+                      ? "border-[#D4AF37] bg-[#1a1400] text-[#D4AF37]"
+                      : "border-[#2a2000] text-[#b8a060] active:bg-[#1a1400]"
+                  }`}
+                >
+                  {mode === "dark" ? "◐ Dark" : "☼ Light"}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Identity card */}
       <section className="mt-6 flex items-center gap-4 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4">
@@ -135,7 +200,7 @@ export default function ProfileScreen() {
       </section>
 
       {/* Weekly training split */}
-      <section className="mt-4 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4">
+      <section className="mt-6 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4">
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">

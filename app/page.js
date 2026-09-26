@@ -11,6 +11,7 @@ import { BRANCHES, BRANCH_ORDER, PHASE_LABELS } from "@/data/branches";
 import { getGoalLabel } from "@/data/goals";
 import { getScheduleForDate } from "@/data/trainingSplit";
 import BottomSheet from "@/components/BottomSheet";
+import WorkoutRunner from "@/components/WorkoutRunner";
 import { useSessionStore, useHydrated } from "@/store/useSessionStore";
 import { useAthleteStore } from "@/store/useAthleteStore";
 import {
@@ -25,7 +26,8 @@ import {
 
 export default function HomeScreen() {
   const [branchId, setBranchId] = useState("push");
-  const [selected, setSelected] = useState(null); // { phase, movementId? }
+  const [selected, setSelected] = useState(null); // selected phase overview
+  const [activeWorkout, setActiveWorkout] = useState(null);
   const branch = BRANCHES[branchId];
 
   const athleteName = useAthleteStore((s) => s.name);
@@ -52,18 +54,20 @@ export default function HomeScreen() {
   const continueTarget = useMemo(() => lastTrained(sets), [sets]);
   const currentPhase = currentPhaseFor(sets, branchId);
 
-  function openPhase(targetBranchId, phase, movementId = null) {
+  function openPhase(targetBranchId, phase) {
     setBranchId(targetBranchId);
-    setSelected({ phase, movementId });
+    setSelected(phase);
   }
 
   function onContinue() {
     if (!continueTarget) return;
-    openPhase(
-      continueTarget.branchId,
-      continueTarget.phase,
-      continueTarget.movement?.id,
-    );
+    openPhase(continueTarget.branchId, continueTarget.phase);
+  }
+
+  function startPhaseWorkout({ branchId: targetBranchId, phaseNumber }) {
+    setBranchId(targetBranchId);
+    setSelected(null);
+    setActiveWorkout({ branchId: targetBranchId, phaseNumber });
   }
 
   const todayLabel = new Date().toLocaleDateString(undefined, {
@@ -126,13 +130,14 @@ export default function HomeScreen() {
               return (
                 <button
                   key={id}
-                  onClick={() =>
-                    openPhase(id, BRANCHES[id].phases[phaseNumber - 1])
-                  }
+                  onClick={() => {
+                    setBranchId(id);
+                    setActiveWorkout({ branchId: id, phaseNumber });
+                  }}
                   className="rounded-xl bg-[#D4AF37] px-3 py-3 text-left text-black shadow-[0_0_24px_rgba(212,175,55,0.3)] transition active:scale-[0.99]"
                 >
                   <span className="block text-xs font-bold uppercase tracking-widest opacity-70">
-                    Open {BRANCHES[id].name}
+                    Start {BRANCHES[id].name}
                   </span>
                   <span className="mt-0.5 block truncate font-semibold">
                     Phase {phaseNumber}
@@ -152,12 +157,11 @@ export default function HomeScreen() {
               </span>
               <span className="min-w-0">
                 <span className="block text-xs font-bold uppercase tracking-widest opacity-70">
-                  Continue last movement
+                  Repeat last phase workout
                 </span>
                 <span className="block truncate font-semibold">
                   {continueTarget.branch.name} · Phase{" "}
-                  {continueTarget.phase.phase} —{" "}
-                  {continueTarget.movement?.name ?? ""}
+                  {continueTarget.phase.phase}
                 </span>
               </span>
             </button>
@@ -255,7 +259,7 @@ export default function HomeScreen() {
 
               {/* Card */}
               <button
-                onClick={() => setSelected({ phase: p, movementId: null })}
+                onClick={() => setSelected(p)}
                 className={`mb-3 flex min-w-0 flex-1 items-center justify-between gap-3 rounded-2xl border p-4 text-left transition-colors active:bg-[#1a1400] ${card} ${
                   isSummit ? "border-[#D4AF37]/40 py-5" : ""
                 } ${state === "behind" ? "opacity-75" : ""}`}
@@ -284,7 +288,7 @@ export default function HomeScreen() {
                     {variations > 0 && (
                       <span className="ml-2 text-xs font-normal text-[#5a4a20]">
                         +{variations}{" "}
-                        {variations === 1 ? "workout" : "workouts"}
+                        {variations === 1 ? "variation" : "variations"}
                       </span>
                     )}
                   </span>
@@ -305,11 +309,18 @@ export default function HomeScreen() {
 
       {selected && (
         <BottomSheet
-          key={`${branchId}-${selected.phase.phase}`}
+          key={`${branchId}-${selected.phase}`}
           branch={branch}
-          phase={selected.phase}
-          initialMovementId={selected.movementId}
+          phase={selected}
           onClose={() => setSelected(null)}
+          onStartWorkout={startPhaseWorkout}
+        />
+      )}
+      {activeWorkout && (
+        <WorkoutRunner
+          branchId={activeWorkout.branchId}
+          phaseNumber={activeWorkout.phaseNumber}
+          onClose={() => setActiveWorkout(null)}
         />
       )}
     </main>

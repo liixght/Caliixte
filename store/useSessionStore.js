@@ -11,20 +11,31 @@ import { getBenchmark, getMovement } from "@/data/branches";
 // pushes them to the server in the background.
 //
 // Set shape mirrors full_context.structural_model.data_logged_per_set:
-//   { id, movementId, branchId, phase, reps, holdSeconds (nullable), note, loggedAt }
+//   { id, workoutId, movementId, branchId, phase, reps, holdSeconds (nullable), note, loggedAt }
 // `movementId` is the durable key. `branchId`/`phase` are denormalised for display.
+// Completed guided workouts and their notes are stored separately from individual sets.
 
 export const useSessionStore = create(
   persist(
     (set) => ({
       sets: [],
+      workouts: [],
 
-      logSet: ({ movementId, branchId, phase, reps, holdSeconds, note }) =>
+      logSet: ({
+        workoutId,
+        movementId,
+        branchId,
+        phase,
+        reps,
+        holdSeconds,
+        note,
+      }) =>
         set((state) => ({
           sets: [
             ...state.sets,
             {
               id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+              workoutId: workoutId ?? null,
               movementId,
               branchId,
               phase,
@@ -36,16 +47,32 @@ export const useSessionStore = create(
           ],
         })),
 
+      completeWorkout: ({ id, branchId, phase, setCount, notes }) =>
+        set((state) => ({
+          workouts: [
+            ...state.workouts.filter((workout) => workout.id !== id),
+            {
+              id,
+              branchId,
+              phase,
+              setCount,
+              notes: notes?.trim() || "",
+              completedAt: new Date().toISOString(),
+            },
+          ],
+        })),
+
       removeSet: (id) =>
         set((state) => ({ sets: state.sets.filter((s) => s.id !== id) })),
     }),
     {
       name: "session-log-v1",
-      version: 3,
+      version: 4,
       // v1: sets keyed only by branchId + phase number (no movementId).
       // v2: one movement per phase; some of those ids no longer exist.
       // v3: phases contain many movements. Any set whose movementId is unknown
       //     is re-pointed at its phase's benchmark so history is never orphaned.
+      // v4: add completed guided workout records and set-to-workout links.
       migrate: (persisted, version) => {
         if (version < 3) {
           persisted.sets = (persisted.sets ?? []).map((s) => {
@@ -54,6 +81,9 @@ export const useSessionStore = create(
               getBenchmark(s.branchId, s.phase)?.id ?? s.movementId ?? null;
             return { ...s, movementId: fallback };
           });
+        }
+        if (version < 4) {
+          persisted.workouts = persisted.workouts ?? [];
         }
         return persisted;
       },
