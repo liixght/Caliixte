@@ -13,13 +13,15 @@ import { getBenchmark, getMovement } from "@/data/branches";
 // Set shape mirrors full_context.structural_model.data_logged_per_set:
 //   { id, workoutId, movementId, branchId, phase, reps, holdSeconds (nullable), note, loggedAt }
 // `movementId` is the durable key. `branchId`/`phase` are denormalised for display.
-// Completed guided workouts and their notes are stored separately from individual sets.
+// Completed guided workouts, skill practice sets, and achieved skill steps are persisted separately.
 
 export const useSessionStore = create(
   persist(
     (set) => ({
       sets: [],
       workouts: [],
+      skillSets: [],
+      completedSkillSteps: [],
 
       logSet: ({
         workoutId,
@@ -62,17 +64,41 @@ export const useSessionStore = create(
           ],
         })),
 
+      logSkillSet: ({ pathId, stepId, reps, holdSeconds, note }) =>
+        set((state) => ({
+          skillSets: [
+            ...state.skillSets,
+            {
+              id: `skill-set-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+              pathId,
+              stepId,
+              reps: reps ?? null,
+              holdSeconds: holdSeconds ?? null,
+              note: note?.trim() || "",
+              loggedAt: new Date().toISOString(),
+            },
+          ],
+        })),
+
+      setSkillStepAchieved: (stepId, achieved) =>
+        set((state) => ({
+          completedSkillSteps: achieved
+            ? [...new Set([...state.completedSkillSteps, stepId])]
+            : state.completedSkillSteps.filter((id) => id !== stepId),
+        })),
+
       removeSet: (id) =>
         set((state) => ({ sets: state.sets.filter((s) => s.id !== id) })),
     }),
     {
       name: "session-log-v1",
-      version: 4,
+      version: 5,
       // v1: sets keyed only by branchId + phase number (no movementId).
       // v2: one movement per phase; some of those ids no longer exist.
       // v3: phases contain many movements. Any set whose movementId is unknown
       //     is re-pointed at its phase's benchmark so history is never orphaned.
       // v4: add completed guided workout records and set-to-workout links.
+      // v5: add skill-step practice sets and saved skill achievements.
       migrate: (persisted, version) => {
         if (version < 3) {
           persisted.sets = (persisted.sets ?? []).map((s) => {
@@ -84,6 +110,10 @@ export const useSessionStore = create(
         }
         if (version < 4) {
           persisted.workouts = persisted.workouts ?? [];
+        }
+        if (version < 5) {
+          persisted.skillSets = persisted.skillSets ?? [];
+          persisted.completedSkillSteps = persisted.completedSkillSteps ?? [];
         }
         return persisted;
       },

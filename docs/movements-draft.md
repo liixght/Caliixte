@@ -9,9 +9,9 @@ Applied as **+50%** so the tiers differ — coach to confirm. Bodyweight capture
 (to compute the load in kg) is noted for the next onboarding pass.
 
 Each phase is a strength tier containing several movements. One movement per phase is the
-**★ benchmark** — hitting its target for 3 sets across 3 separate sessions unlocks the next phase.
-The other movements are how the athlete trains at that tier: logged, visible, counted as activity,
-but they do not gate.
+**★ benchmark** — its target is a proficiency reference. In the current app, every phase remains
+open and benchmark performance does not unlock or gate phases. Other movements at that tier are
+also logged and visible as training activity.
 
 **Target** = a single set the athlete must complete to count toward proficiency.
 Reps for `reps` movements, seconds for `hold` movements. `/side` means per side (unilateral).
@@ -68,30 +68,30 @@ Phase labels: 1 Foundational · 2 Standard · 3 Strict · 4 Unilateral · 5 Leve
 
 ## Pull — signature skill: Weighted pull-up (see decision 2)
 
-| Phase            | Movement                                                                                                                                                  | Mode | Target  | Notes                             |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------- | --------------------------------- |
-| 1 Foundational   | ★ Dead hang                                                                                                                                               | hold | 30s     |                                   |
-|                  | Active hang                                                                                                                                               | hold | 20s     | Scapulae depressed                |
-|                  | Scapular pull-up                                                                                                                                          | reps | 10      |                                   |
-|                  | Band pull-apart/Face Pulls                                                                                                                                | reps | 30      | Upper-back prep                   |
-| 2 Standard       | Inverted row                                                                                                                                              | reps | 12      |                                   |
-|                  | Feet-elevated inverted row                                                                                                                                | reps | 10      |                                   |
-|                  | * Chin-up                                                                                                                                                 | reps | 10      |                                   |
-|                  | Band-assisted pull-up                                                                                                                                     | reps | 8       |                                   |
-|                  | Negative pull-up                                                                                                                                          | reps | 5       | 5s lowering                       |
-| 3 Strict         | ★ Pull-up                                                                                                                                                 | reps | 8       | Full ROM, dead-hang start         |
-|                  | Wide-grip pull-up                                                                                                                                         | reps | 6       |                                   |
-|                  | Commando pull-up                                                                                                                                          | reps | 6 /side |                                   |
-| 4 Unilateral     | ★ Archer pull-up                                                                                                                                          | reps | 5 /side |                                   |
-|                  | Typewriter pull-up                                                                                                                                        | reps | 5       |                                   |
-|                  | Band-assisted one-arm pull-up                                                                                                                             | reps | 5 /side |                                   |
-| 5 Leverage Shift | ★ Chest-to-bar pull-up                                                                                                                                    | reps | 5       | Explosive — direct muscle-up prep |
-|                  | L-sit pull-up                                                                                                                                             | reps | 6       | COM shifted forward               |
-|                  | Weighted pull-up (+25% BW)                                                                                                                                | reps | 5       |                                   |
-|                  | Tuck front-lever row                                                                                                                                      | reps | 6       | Feeds future front lever          |
-| 6 Elite          | Weighted pull-up (+25% BW) (I think we should also calculate this from the app, we can take their bodyweight in the onboarding and calculate it for them) | reps | 3       | **The skill**                     |
-|                  | One-arm pull-up negative                                                                                                                                  | reps | 3 /side |                                   |
-|                  | * One-arm pull-up                                                                                                                                         | reps | 1 /side | Beyond the skill                  |
+| Phase            | Movement                                                                                                                                                    | Mode | Target  | Notes                             |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------- | --------------------------------- |
+| 1 Foundational   | ★ Dead hang                                                                                                                                                 | hold | 30s     |                                   |
+|                  | Active hang                                                                                                                                                 | hold | 20s     | Scapulae depressed                |
+|                  | Scapular pull-up                                                                                                                                            | reps | 10      |                                   |
+|                  | Band pull-apart/Face Pulls                                                                                                                                  | reps | 30      | Upper-back prep                   |
+| 2 Standard       | Inverted row                                                                                                                                                | reps | 12      |                                   |
+|                  | Feet-elevated inverted row                                                                                                                                  | reps | 10      |                                   |
+|                  | * Chin-up                                                                                                                                                   | reps | 10      |                                   |
+|                  | Band-assisted pull-up                                                                                                                                       | reps | 8       |                                   |
+|                  | Negative pull-up                                                                                                                                            | reps | 5       | 5s lowering                       |
+| 3 Strict         | ★ Pull-up                                                                                                                                                   | reps | 8       | Full ROM, dead-hang start         |
+|                  | Wide-grip pull-up                                                                                                                                           | reps | 6       |                                   |
+|                  | Commando pull-up                                                                                                                                            | reps | 6 /side |                                   |
+| 4 Unilateral     | ★ Archer pull-up                                                                                                                                            | reps | 5 /side |                                   |
+|                  | Typewriter pull-up                                                                                                                                          | reps | 5       |                                   |
+|                  | Band-assisted one-arm pull-up                                                                                                                               | reps | 5 /side |                                   |
+| 5 Leverage Shift | ★ Chest-to-bar pull-up                                                                                                                                      | reps | 5       | Explosive — direct muscle-up prep |
+|                  | L-sit pull-up                                                                                                                                               | reps | 6       | COM shifted forward               |
+|                  | Weighted pull-up (+25% BW)                                                                                                                                  | reps | 5       |                                   |
+|                  | Tuck front-lever row                                                                                                                                        | reps | 6       | Feeds future front lever          |
+| 6 Elite          | ★ Weighted pull-up (+50% BW) (I think we should also calculate this from the app, we can take their bodyweight in the onboarding and calculate it for them) | reps | 3       | **The skill**                     |
+|                  | One-arm pull-up negative                                                                                                                                    | reps | 3 /side |                                   |
+|                  | * One-arm pull-up                                                                                                                                           | reps | 1 /side | Beyond the skill                  |
 
 ## Legs — signature skill: Full pistol squat
 
@@ -156,4 +156,4 @@ Phase labels: 1 Foundational · 2 Standard · 3 Strict · 4 Unilateral · 5 Leve
 - Mark a different ★ if you'd test a different movement to decide progression.
 - Anything you're unsure of, leave a `?` in the row and we'll talk.
 
-Once approved, this becomes `data/branches.js` and the app is updated to match.
+The reviewed movement catalog is applied in `data/branches.js`. Guided phase exercise selections are configured separately in `data/workoutPrograms.js`; skill roadmaps live in `data/skills.js`.

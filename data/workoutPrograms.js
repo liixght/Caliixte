@@ -16,13 +16,13 @@ export const PRESCRIPTION_DEFAULTS = {
   maxSets: 3,
   effort: "near-failure",
   repsInReserve: 1,
-  restSeconds: 90,
-  maxRestSeconds: 180,
+  restSeconds: 60,
+  maxRestSeconds: 120,
   repRanges: {
-    strength: { min: 5, max: 8 },
-    core: { min: 8, max: 12 },
+    strength: { min: 10, max: 15 },
+    core: { min: 10, max: 20 },
   },
-  holdSeconds: { min: 10, max: 30 },
+  holdSeconds: { min: 15, max: 20 },
 };
 
 // Each phase uses a compact session assembled from movements already in the

@@ -1,36 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Caliixte
 
-## Getting Started
+Caliixte is a local-first calisthenics training app. It combines coach-configurable strength-phase workouts with skill roadmaps that save practice logs and milestone progress in the browser.
 
-First, run the development server:
+## Run locally
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000). Useful checks:
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+```bash
+npm run lint
+npm run build
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Main screens
 
-## Learn More
+- **Branch** (`/`): browse Push, Pull, Legs, and Core phases and start a guided phase workout.
+- **Skills** (`/skills`): browse skill paths and log practice against individual progression steps.
+- **Profile** (`/profile`): view the athlete profile and training history.
 
-To learn more about Next.js, take a look at the following resources:
+Workout and skill records, profile preferences, and achieved skill steps are persisted locally with Zustand. There is no account or backend synchronization yet.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Coach-editable training data
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- `data/branches.js` defines the branch movement catalog and phase benchmarks.
+- `data/workoutPrograms.js` selects movements for guided workouts and defines prescription defaults.
+- `data/skills.js` defines skill paths, ordered progression steps, coaching cues, and source references. Practice evidence and achieved steps are stored separately from branch-phase progression.
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+See [`docs/skills-roadmaps.md`](docs/skills-roadmaps.md) for how to review and edit the skill progressions.

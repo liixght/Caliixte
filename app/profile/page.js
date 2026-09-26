@@ -14,6 +14,7 @@ import {
 } from "@/data/branches";
 import { getGoalLabel } from "@/data/goals";
 import BodyHeatmap from "@/components/BodyHeatmap";
+import BrandMark from "@/components/BrandMark";
 import TrainingSplitEditor from "@/components/TrainingSplitEditor";
 import { cloneTrainingSplit, WEEK_DAYS } from "@/data/trainingSplit";
 import { useSessionStore, useHydrated } from "@/store/useSessionStore";
@@ -85,7 +86,7 @@ export default function ProfileScreen() {
   return (
     <main className="mx-auto max-w-lg px-5 pb-32 pt-6">
       <header className="flex items-center justify-between">
-        <span aria-hidden="true" className="h-10 w-10" />
+        <BrandMark size={40} />
         <h1 className="text-lg font-semibold text-white">My Progress</h1>
         <button
           type="button"

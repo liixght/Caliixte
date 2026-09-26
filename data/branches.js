@@ -4,9 +4,9 @@
 // biomechanical progression (lever length, base of support, unilateral load).
 //
 // A PHASE is a strength tier containing several MOVEMENTS. Exactly one movement
-// per phase is the `benchmark`: it names the phase on the ladder/constellation,
-// and its `target` is what gates progression to the next phase. The rest are
-// variations — logged and visible, but they do not gate.
+// per phase is the `benchmark`: it names the phase on the home ladder and gives
+// a proficiency reference. Phases are currently not gated; every phase is open.
+// The rest are variations — logged and visible, but they do not gate.
 //
 // Phase 6's benchmark IS the branch's signature skill (locked) — not a separate node.
 //
@@ -38,7 +38,7 @@ export const PHASE_DESCRIPTIONS = {
   6: "Full extension. This phase's benchmark IS the branch's signature skill.",
 };
 
-// Fixed display order everywhere (switcher tabs, constellation directions).
+// Fixed display order for the branch switcher and phase ladder.
 export const BRANCH_ORDER = ["push", "pull", "legs", "core"];
 
 const m = (id, name, mode, target, extra = {}) => ({

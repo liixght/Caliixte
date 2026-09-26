@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { APP_NAME, APP_TAGLINE } from "@/config";
 import { GOAL_PRESETS } from "@/data/goals";
 import TrainingSplitEditor from "@/components/TrainingSplitEditor";
+import BrandMark from "@/components/BrandMark";
 import { cloneTrainingSplit } from "@/data/trainingSplit";
 import { useAthleteStore } from "@/store/useAthleteStore";
 
@@ -79,20 +80,33 @@ export default function OnboardingPage() {
         className="fade-up flex flex-1 flex-col justify-center"
       >
         {current === "pitch" && (
-          <section>
-            <p className="text-sm font-bold uppercase tracking-[0.3em] text-[#D4AF37] select-none">
-              {APP_NAME}
-            </p>
-            <h1 className="mt-4 text-4xl font-bold leading-tight text-white">
-              {APP_TAGLINE}
-            </h1>
-            <p className="mt-5 text-[#b8a060]">
-              Four foundations. Six phases each. Every set you log lights the
-              way toward the skills you once thought were out of reach.
-            </p>
-            <button onClick={next} className={`${primaryBtn} mt-10`}>
-              Begin
-            </button>
+          <section
+            className="relative isolate overflow-hidden rounded-3xl border border-[#2a2000] p-5 shadow-[0_16px_48px_rgba(0,0,0,0.32)]"
+            style={{
+              backgroundImage:
+                "linear-gradient(180deg, rgb(7 8 9 / 70%), rgb(7 8 9 / 88%)), url('/images/greek-statue-back.png')",
+              backgroundPosition: "center 54%",
+              backgroundSize: "cover",
+            }}
+          >
+            <div className="relative">
+              <div className="flex items-center gap-3">
+                <BrandMark size={44} />
+                <p className="font-display text-sm font-semibold uppercase tracking-[0.2em] text-[#D4AF37] select-none">
+                  {APP_NAME}
+                </p>
+              </div>
+              <h1 className="mt-6 text-4xl font-bold leading-tight text-white">
+                {APP_TAGLINE}
+              </h1>
+              <p className="mt-5 text-[#b8a060]">
+                Four foundations. Six phases each. Every set you log lights the
+                way toward the skills you once thought were out of reach.
+              </p>
+              <button onClick={next} className={`${primaryBtn} mt-10`}>
+                Begin
+              </button>
+            </div>
           </section>
         )}
 
@@ -239,7 +253,8 @@ export default function OnboardingPage() {
               Choose your training split
             </h1>
             <p className="mt-2 text-[#8a7040]">
-              Set the days for each branch. Or you can leave it as is. <br /> Can be edited later.
+              Set the days for each branch. Or you can leave it as is. <br />{" "}
+              Can be edited later.
             </p>
             <div className="mt-6 max-h-[50dvh] overflow-y-auto pr-1">
               <TrainingSplitEditor

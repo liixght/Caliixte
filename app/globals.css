@@ -3,79 +3,80 @@
 @theme inline {
     --font-sans: var(--font-geist-sans);
     --font-mono: var(--font-geist-mono);
-    --font-display: var(--font-space-grotesk);
+    --font-display:
+        "Bodoni 72", "Didot", "Iowan Old Style", "Times New Roman", serif;
 }
 
 :root {
     color-scheme: dark;
-    --app-canvas: #050505;
+    --app-canvas: #070809;
     --app-canvas-gradient: linear-gradient(
         to bottom,
-        #050505 0%,
-        #080807 55%,
-        #0c0a07 100%
+        #070809 0%,
+        #0b0c0e 55%,
+        #111214 100%
     );
-    --app-surface: #10100f;
-    --app-surface-raised: #171512;
-    --app-surface-input: #131210;
-    --app-surface-hover: #211d17;
-    --app-border: #29251e;
-    --app-border-strong: #403829;
-    --app-text-primary: #f3eee4;
-    --app-text-secondary: #d0c2aa;
-    --app-text-muted: #a99b84;
-    --app-text-placeholder: #a99b84;
-    --app-accent: #c7a45c;
-    --app-accent-border: #806735;
-    --app-action: #b69a60;
-    --app-action-text: #1c1811;
-    --app-rest-surface: #151e28;
-    --app-rest-border: #2c4053;
-    --app-rest-label: #9bb8d5;
-    --app-rest-text: #c4d8ea;
-    --app-rest-hover: #202e3b;
+    --app-surface: #111214;
+    --app-surface-raised: #18191b;
+    --app-surface-input: #0e0f11;
+    --app-surface-hover: #222326;
+    --app-border: #2c2d30;
+    --9251e-border-strong: #45464a;
+    --app-text-primary: #f1f0ed;
+    --app-text-secondary: #d0cfca;
+    --app-text-muted: #a19f98;
+    --app-text-placeholder: #96948d;
+    --app-accent: #c1a05b;
+    --app-accent-border: #8e713c;
+    --app-action: #c0a060;
+    --app-action-text: #171614;
+    --app-rest-surface: #161719;
+    --app-rest-border: #36383b;
+    --app-rest-label: #c3a16b;
+    --app-rest-text: #e0ded9;
+    --app-rest-hover: #252629;
     --app-success: #a6c9ad;
     --app-success-bg: #314a39;
     --app-success-border: #60836b;
-    --app-heatmap-stroke: #090807;
-    --app-tabbar: rgb(12 11 10 / 94%);
-    --app-shadow: rgb(0 0 0 / 28%);
+    --app-heatmap-stroke: #08090a;
+    --app-tabbar: rgb(7 8 9 / 96%);
+    --app-shadow: rgb(0 0 0 / 36%);
 }
 
 :root[data-theme="light"] {
     color-scheme: light;
-    --app-canvas: #e4ded4;
+    --app-canvas: #ece9e1;
     --app-canvas-gradient: linear-gradient(
         to bottom,
-        #e8e2d9 0%,
-        #e4ded4 52%,
-        #ddd6ca 100%
+        #f3f0e8 0%,
+        #ece9e1 52%,
+        #e5e0d6 100%
     );
-    --app-surface: #eee9e0;
-    --app-surface-raised: #e6e0d6;
-    --app-surface-input: #e9e3d9;
-    --app-surface-hover: #dcd4c7;
-    --app-border: #d0c7b8;
-    --app-border-strong: #bdb09b;
-    --app-text-primary: #302a22;
-    --app-text-secondary: #554b3d;
-    --app-text-muted: #706457;
-    --app-text-placeholder: #766d61;
+    --app-surface: #f7f5ef;
+    --app-surface-raised: #e9e5dc;
+    --app-surface-input: #efede6;
+    --app-surface-hover: #dfdbd1;
+    --app-border: #d0c9bb;
+    --app-border-strong: #b7ab93;
+    --app-text-primary: #282621;
+    --app-text-secondary: #4e4b44;
+    --app-text-muted: #6d695f;
+    --app-text-placeholder: #777266;
     --app-accent: #80602b;
-    --app-accent-border: #a18757;
-    --app-action: #c2ad78;
-    --app-action-text: #30261a;
-    --app-rest-surface: #dbe4eb;
-    --app-rest-border: #b8c9d6;
-    --app-rest-label: #4e687e;
-    --app-rest-text: #3e5872;
-    --app-rest-hover: #cfdae3;
+    --app-accent-border: #9a7840;
+    --app-action: #c2a56a;
+    --app-action-text: #2a2216;
+    --app-rest-surface: #e4e2dc;
+    --app-rest-border: #c5c2b7;
+    --app-rest-label: #80602b;
+    --app-rest-text: #4c483f;
+    --app-rest-hover: #d8d4ca;
     --app-success: #28633e;
     --app-success-bg: #dcecdf;
     --app-success-border: #85ab8b;
-    --app-heatmap-stroke: #e4ded4;
-    --app-tabbar: rgb(238 233 224 / 95%);
-    --app-shadow: rgb(64 52 38 / 8%);
+    --app-heatmap-stroke: #ece9e1;
+    --app-tabbar: rgb(247 245 239 / 96%);
+    --app-shadow: rgb(43 38 29 / 10%);
 }
 
 html,
@@ -96,9 +97,8 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 
 /*
- * Shared warm-neutral theme. These selectors remap the original palette classes
- * while keeping the palette itself centralized here. New UI should use these
- * variables directly rather than introducing another set of hex colors.
+ * Shared marble, charcoal, and antique-gold theme. These selectors remap the
+ * original palette classes while keeping the palette centralized here.
  */
 [class~="bg-[#050400]"] {
     background-color: var(--app-canvas);
@@ -249,8 +249,8 @@ body {
 h1,
 h2,
 h3 {
-    font-family: var(--font-space-grotesk), var(--font-geist-sans), sans-serif;
-    letter-spacing: -0.025em;
+    font-family: var(--font-display);
+    letter-spacing: 0.01em;
 }
 
 /* Step transitions in onboarding — plain CSS, no animation library yet. */

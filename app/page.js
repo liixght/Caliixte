@@ -11,6 +11,7 @@ import { BRANCHES, BRANCH_ORDER, PHASE_LABELS } from "@/data/branches";
 import { getGoalLabel } from "@/data/goals";
 import { getScheduleForDate } from "@/data/trainingSplit";
 import BottomSheet from "@/components/BottomSheet";
+import BrandMark from "@/components/BrandMark";
 import WorkoutRunner from "@/components/WorkoutRunner";
 import { useSessionStore, useHydrated } from "@/store/useSessionStore";
 import { useAthleteStore } from "@/store/useAthleteStore";
@@ -80,9 +81,12 @@ export default function HomeScreen() {
     <main className="mx-auto max-w-lg px-5 pb-32 pt-6">
       {/* Compact header */}
       <header className="flex items-start justify-between gap-4 select-none">
-        <p className="pt-1 text-xs font-bold uppercase tracking-[0.3em] text-[#D4AF37] select-none">
-          {APP_NAME}
-        </p>
+        <div className="flex items-center gap-2">
+          <BrandMark size={36} />
+          <p className="font-display text-sm font-semibold uppercase tracking-[0.18em] text-[#D4AF37] select-none">
+            {APP_NAME}
+          </p>
+        </div>
         {athleteName && (
           <div className="min-w-0 text-right">
             <p className="truncate font-semibold text-white">
