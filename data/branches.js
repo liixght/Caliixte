@@ -35,7 +35,7 @@ export const PHASE_DESCRIPTIONS = {
   3: "Mechanical efficiency — narrower base or greater range of motion.",
   4: "Unilateral load introduced.",
   5: "Center of mass shifted to increase torque.",
-  6: "Full extension. This phase's benchmark IS the branch's signature skill.",
+  6: "Full extension. This phase's benchmark is the signature skill for this strength area.",
 };
 
 // Fixed display order for the branch switcher and phase ladder.
@@ -49,6 +49,7 @@ const m = (id, name, mode, target, extra = {}) => ({
   perSide: false,
   benchmark: false,
   cue: null,
+  media: { videoUrl: null, posterUrl: null, imageUrl: null },
   ...extra,
 });
 const B = { benchmark: true };
@@ -63,7 +64,7 @@ export const BRANCHES = {
         phase: 1,
         movements: [
           m("push-wall", "Wall push-up", "reps", 20),
-          m("push-incline", "High incline push-up", "reps", 15, {
+          m("push-incline", "High incline Push-up", "reps", 15, {
             ...B,
             cue: "Hands on table/bench height.",
           }),

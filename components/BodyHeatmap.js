@@ -15,6 +15,7 @@
 
 import Body from "@mjcdev/react-body-highlighter";
 import { BRAND_COLOR_GOLD, BRAND_COLOR_LIGHT_ACCENT } from "@/config";
+import { BRANCH_HEATMAP_PARTS, NEUTRAL_BODY_PARTS } from "@/data/muscles";
 import { useAthleteStore } from "@/store/useAthleteStore";
 
 // The library colors a part as colors[intensity - 1]. Recency tiers are
@@ -32,29 +33,9 @@ const PALETTES = {
   },
 };
 
-// Which of the library's body-part slugs each branch lights up.
-// ("deltoids" is a single slug covering front+rear — assigned to Push.)
-const BRANCH_PARTS = {
-  push: ["chest", "deltoids", "triceps"],
-  pull: ["trapezius", "upper-back", "biceps", "forearm"],
-  legs: [
-    "quadriceps",
-    "hamstring",
-    "gluteal",
-    "adductors",
-    "calves",
-    "tibialis",
-    "knees",
-  ],
-  core: ["abs", "obliques", "lower-back"],
-};
-
-// Non-muscle parts, always idle-colored so nothing renders off-palette.
-const NEUTRAL_PARTS = ["head", "hair", "neck", "hands", "feet", "ankles"];
-
 function toModelData(tiers) {
-  const data = NEUTRAL_PARTS.map((slug) => ({ slug, intensity: 1 }));
-  for (const [branchId, parts] of Object.entries(BRANCH_PARTS)) {
+  const data = NEUTRAL_BODY_PARTS.map((slug) => ({ slug, intensity: 1 }));
+  for (const [branchId, parts] of Object.entries(BRANCH_HEATMAP_PARTS)) {
     const intensity = TIER_INTENSITY[tiers[branchId]] ?? 1;
     for (const slug of parts) data.push({ slug, intensity });
   }

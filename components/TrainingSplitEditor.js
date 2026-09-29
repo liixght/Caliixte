@@ -16,17 +16,14 @@ export default function TrainingSplitEditor({ value, onChange }) {
   return (
     <div>
       <p className="text-sm text-[#8a7040]">
-        Choose up to two branches per day. Mark a day as rest or leave it
-        unscheduled.
+        Choose up to two branches per day, or mark a day as rest.
       </p>
 
       <div className="mt-5 space-y-3">
         {WEEK_DAYS.map((day) => {
           const assignment = split[day.id];
           const selected = Array.isArray(assignment) ? assignment : [];
-          const isUnscheduled = assignment === null;
-          const isRestDay =
-            Array.isArray(assignment) && assignment.length === 0;
+          const isRestDay = assignment.length === 0;
           const full = selected.length >= 2;
 
           return (
@@ -38,38 +35,35 @@ export default function TrainingSplitEditor({ value, onChange }) {
               <div className="flex items-center justify-between gap-3">
                 <span className="font-semibold text-white">{day.label}</span>
                 <span className="text-right text-xs text-[#8a7040]">
-                  {isUnscheduled
-                    ? "Not set"
-                    : isRestDay
-                      ? "Rest day"
-                      : selected.map((id) => BRANCHES[id].name).join(" + ")}
+                  {isRestDay
+                    ? "Rest day"
+                    : selected.map((id) => BRANCHES[id].name).join(" + ")}
                 </span>
               </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-2">
+              <div className="mt-3">
                 <button
                   type="button"
                   aria-pressed={isRestDay}
                   onClick={() => onChange({ ...split, [day.id]: [] })}
-                  className={`rounded-lg border px-2 py-2 text-xs font-semibold transition-colors ${
+                  className={`flex w-full items-center justify-center gap-2 rounded-lg border px-2 py-2 text-xs font-semibold transition-colors ${
                     isRestDay
-                      ? "border-[#D4AF37] bg-[#D4AF37] text-black"
-                      : "border-[#3d3000] bg-[#1a1400] text-[#b8a060] active:border-[#D4AF37]"
+                      ? "border-[#263241] bg-[#0b1018] text-[#bfdbfe] shadow-[0_0_14px_rgba(147,197,253,0.12)]"
+                      : "border-[#3d3000] bg-[#1a1400] text-[#b8a060] active:border-[#263241]"
                   }`}
                 >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    className="h-4 w-4"
+                  >
+                    <path d="M15.6 12.2A6.4 6.4 0 0 1 7.8 4.4a6.5 6.5 0 1 0 7.8 7.8Z" />
+                  </svg>
                   Rest day
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={isUnscheduled}
-                  onClick={() => onChange({ ...split, [day.id]: null })}
-                  className={`rounded-lg border px-2 py-2 text-xs font-semibold transition-colors ${
-                    isUnscheduled
-                      ? "border-[#D4AF37] bg-[#D4AF37] text-black"
-                      : "border-[#3d3000] bg-[#1a1400] text-[#b8a060] active:border-[#D4AF37]"
-                  }`}
-                >
-                  Not set
                 </button>
               </div>
 

@@ -3,6 +3,7 @@ import "./globals.css";
 import { APP_NAME, APP_TAGLINE, APP_THEME_COLOR } from "@/config";
 import TabBar from "@/components/TabBar";
 import OnboardingGate from "@/components/OnboardingGate";
+import SessionExitGuard from "@/components/SessionExitGuard";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -42,8 +43,10 @@ export default function RootLayout({ children }) {
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <OnboardingGate>
-          {children}
-          <TabBar />
+          <SessionExitGuard>
+            {children}
+            <TabBar />
+          </SessionExitGuard>
         </OnboardingGate>
       </body>
     </html>

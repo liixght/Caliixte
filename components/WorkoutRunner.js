@@ -7,6 +7,9 @@ import {
   PRESCRIPTION_DEFAULTS,
 } from "@/data/workoutPrograms";
 import { useSessionStore } from "@/store/useSessionStore";
+import VideoPanel from "@/components/VideoPanel";
+import { MuscleGroupStrip } from "@/components/MuscleGroupStrip";
+import { useSessionExitGuard } from "@/components/SessionExitGuard";
 
 function formatClock(seconds) {
   const minutes = Math.floor(seconds / 60);
@@ -37,6 +40,23 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
   const [pendingAction, setPendingAction] = useState(null);
   const [setsLogged, setSetsLogged] = useState(0);
   const [finished, setFinished] = useState(false);
+  const { registerSession, requestExit, completeSession } =
+    useSessionExitGuard();
+
+  useEffect(
+    () =>
+      registerSession({
+        id: workoutId,
+        title: finished ? "Workout needs finishing" : "Workout in progress",
+        message: finished
+          ? "Your logged sets are saved, but the workout summary and notes aren’t saved until you finish."
+          : setsLogged > 0
+            ? "Your logged sets will remain saved, but this guided workout won’t be marked complete."
+            : "Leaving now will end this guided workout before it is complete.",
+        confirmLabel: "Exit workout",
+      }),
+    [finished, registerSession, setsLogged, workoutId],
+  );
 
   useEffect(() => {
     if (restRemaining === null || restRemaining <= 0) return undefined;
@@ -123,7 +143,7 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
       setCount: setsLogged,
       notes: workoutNotes,
     });
-    onClose();
+    completeSession(onClose);
   }
 
   function startHold() {
@@ -167,7 +187,7 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
 
   if (finished) {
     return (
-      <div className="fixed inset-0 z-[60] overflow-y-auto bg-[#050400] px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-6">
+      <div className="fixed inset-0 z-60 overflow-y-auto bg-[#050400] px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-6">
         <main className="mx-auto flex min-h-[85dvh] max-w-lg flex-col justify-center text-center">
           <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-[#D4AF37] text-3xl text-[#D4AF37] shadow-[0_0_36px_rgba(212,175,55,0.3)]">
             ✓
@@ -209,7 +229,7 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
   if (!movement) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] overflow-y-auto bg-[#050400] px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-6">
+    <div className="fixed inset-0 z-60 overflow-y-auto bg-[#050400] px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-6">
       <main className="mx-auto max-w-lg">
         <header className="flex items-center justify-between gap-3">
           <div>
@@ -224,7 +244,7 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
           <button
             type="button"
             aria-label="Close workout"
-            onClick={onClose}
+            onClick={() => requestExit(onClose)}
             className="rounded-full bg-[#1a1400] px-3 py-2 text-sm text-[#b8a060]"
           >
             ✕
@@ -240,7 +260,9 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
           />
         </div>
 
-        <section className="mt-8 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-5">
+        <VideoPanel title={movement.name} media={movement.media} />
+
+        <section className="mt-4 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-5">
           <p className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
             {movement.benchmark ? "Benchmark movement" : "Movement"}
           </p>
@@ -250,6 +272,11 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
           {movement.cue && (
             <p className="mt-2 text-sm italic text-[#b8a060]">{movement.cue}</p>
           )}
+          <MuscleGroupStrip
+            branchId={branchId}
+            muscles={movement.muscles}
+            className="mt-4"
+          />
 
           <div className="mt-5 grid grid-cols-2 gap-2">
             <div className="rounded-xl border border-[#2a2000] bg-[#0a0700] p-3">
@@ -298,7 +325,7 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
                     <button
                       type="button"
                       onClick={extendRest}
-                      className="rounded-lg px-4 py-2 text-sm font-semibold text-[#bfdbfe] active:bg-[#172131]"
+                      className="rounded-lg border border-[#263241] bg-[#0b1018] px-4 py-2 text-sm font-semibold text-[#bfdbfe] active:bg-[#172131]"
                     >
                       +30 sec
                     </button>
@@ -306,7 +333,7 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
                   <button
                     type="button"
                     onClick={skipRest}
-                    className="rounded-lg px-4 py-2 text-sm font-semibold text-[#bfdbfe] active:bg-[#172131]"
+                    className="rounded-lg border border-[#263241] bg-[#0b1018] px-4 py-2 text-sm font-semibold text-[#bfdbfe] active:bg-[#172131]"
                   >
                     Skip rest
                   </button>

@@ -2,7 +2,9 @@
 
 **Status: APPLIED to `data/branches.js` (V1.5).** This file is now the human-readable record of the
 review; `data/branches.js` is the source of truth. Edit the JS directly for future changes, or
-edit here and ask for it to be re-applied.
+edit here and ask for it to be re-applied. Each movement may override its target `muscles` and map
+its `media` object (`videoUrl`, `posterUrl`, `imageUrl`) directly there; shared muscle slugs and
+branch defaults are defined in `data/muscles.js`.
 
 Open item from the review: Pull Phase 6 weighted pull-up was listed at +25% (same as Phase 5).
 Applied as **+50%** so the tiers differ — coach to confirm. Bodyweight capture in onboarding

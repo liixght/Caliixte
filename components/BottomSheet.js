@@ -11,6 +11,8 @@ import {
   getWorkoutForPhase,
   PRESCRIPTION_DEFAULTS,
 } from "@/data/workoutPrograms";
+import { MuscleGroupStrip } from "@/components/MuscleGroupStrip";
+import PosterBackground from "@/components/PosterBackground";
 
 const PARTIAL_HEIGHT = 520;
 
@@ -95,7 +97,7 @@ export default function BottomSheet({
             style={{ paddingBottom: footerClearance }}
           >
             <header className="flex items-start justify-between gap-4">
-              <p className="text-xs font-semibold uppercase tracking-widest text-[#D4AF37]">
+              <p className="min-w-0 flex-1 pr-2 text-xs font-semibold uppercase tracking-widest text-[#D4AF37]">
                 {branch.name} · Phase {phase.phase}
                 {phase.phase === 6
                   ? " — The Skill"
@@ -105,9 +107,19 @@ export default function BottomSheet({
                 type="button"
                 onClick={onClose}
                 aria-label="Close phase overview"
-                className="-mt-1 rounded-lg border border-[#2a2000] px-3 py-1 text-sm text-[#b8a060]"
+                className="-mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#2a2000] text-[#b8a060] transition-colors active:bg-[#1a1400]"
               >
-                ✕
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  className="h-5 w-5"
+                >
+                  <path d="m6 6 12 12M18 6 6 18" />
+                </svg>
               </button>
             </header>
 
@@ -151,12 +163,13 @@ export default function BottomSheet({
                 {exercises.map((movement, index) => (
                   <li
                     key={movement.id}
-                    className="flex gap-3 rounded-xl border border-[#2a2000] bg-[#0d0900] p-3"
+                    className="relative isolate flex gap-3 overflow-hidden rounded-xl border border-[#2a2000] bg-[#0d0900] p-3"
                   >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1a1400] text-xs font-semibold text-[#D4AF37]">
+                    <PosterBackground media={movement.media} />
+                    <span className="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1a1400] text-xs font-semibold text-[#D4AF37]">
                       {index + 1}
                     </span>
-                    <div className="min-w-0">
+                    <div className="relative z-10 min-w-0">
                       <p className="font-medium text-white">
                         {movement.name}
                         {movement.benchmark && (
@@ -174,6 +187,12 @@ export default function BottomSheet({
                           {movement.cue}
                         </p>
                       )}
+                      <MuscleGroupStrip
+                        branchId={branch.id}
+                        muscles={movement.muscles}
+
+                        className="mt-2"
+                      />
                     </div>
                   </li>
                 ))}

@@ -22,6 +22,83 @@ export const useSessionStore = create(
       workouts: [],
       skillSets: [],
       completedSkillSteps: [],
+      runs: [],
+      activeRun: null,
+
+      startRun: (activityType, workoutId = null) =>
+        set((state) => {
+          if (state.activeRun) return state;
+          const now = Date.now();
+          return {
+            activeRun: {
+              id: `run-${now}-${Math.random().toString(36).slice(2, 8)}`,
+              activityType,
+              workoutId,
+              startedAt: new Date(now).toISOString(),
+              elapsedMs: 0,
+              segmentStartedAt: now,
+            },
+          };
+        }),
+
+      pauseRun: () =>
+        set((state) => {
+          const run = state.activeRun;
+          if (!run || run.segmentStartedAt === null) return state;
+          return {
+            activeRun: {
+              ...run,
+              elapsedMs:
+                run.elapsedMs + Math.max(0, Date.now() - run.segmentStartedAt),
+              segmentStartedAt: null,
+            },
+          };
+        }),
+
+      resumeRun: () =>
+        set((state) => {
+          const run = state.activeRun;
+          if (!run || run.segmentStartedAt !== null) return state;
+          return { activeRun: { ...run, segmentStartedAt: Date.now() } };
+        }),
+
+      finishRun: () =>
+        set((state) => {
+          const run = state.activeRun;
+          if (!run) return state;
+          const now = Date.now();
+          const elapsedMs =
+            run.elapsedMs +
+            (run.segmentStartedAt === null
+              ? 0
+              : Math.max(0, now - run.segmentStartedAt));
+          return {
+            runs: [
+              {
+                id: run.id,
+                activityType: run.activityType,
+                workoutId: run.workoutId ?? null,
+                startedAt: run.startedAt,
+                completedAt: new Date(now).toISOString(),
+                durationSeconds: Math.max(1, Math.floor(elapsedMs / 1000)),
+              },
+              ...state.runs,
+            ],
+            activeRun: null,
+          };
+        }),
+
+      discardActiveRun: () => set({ activeRun: null }),
+
+      resetProgress: () =>
+        set({
+          sets: [],
+          workouts: [],
+          skillSets: [],
+          completedSkillSteps: [],
+          runs: [],
+          activeRun: null,
+        }),
 
       logSet: ({
         workoutId,
@@ -92,13 +169,14 @@ export const useSessionStore = create(
     }),
     {
       name: "session-log-v1",
-      version: 5,
+      version: 6,
       // v1: sets keyed only by branchId + phase number (no movementId).
       // v2: one movement per phase; some of those ids no longer exist.
       // v3: phases contain many movements. Any set whose movementId is unknown
       //     is re-pointed at its phase's benchmark so history is never orphaned.
       // v4: add completed guided workout records and set-to-workout links.
       // v5: add skill-step practice sets and saved skill achievements.
+      // v6: add run history and resumable active run state.
       migrate: (persisted, version) => {
         if (version < 3) {
           persisted.sets = (persisted.sets ?? []).map((s) => {
@@ -114,6 +192,10 @@ export const useSessionStore = create(
         if (version < 5) {
           persisted.skillSets = persisted.skillSets ?? [];
           persisted.completedSkillSteps = persisted.completedSkillSteps ?? [];
+        }
+        if (version < 6) {
+          persisted.runs = persisted.runs ?? [];
+          persisted.activeRun = persisted.activeRun ?? null;
         }
         return persisted;
       },

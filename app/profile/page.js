@@ -6,6 +6,7 @@
 // muscle regions; a per-branch snapshot sits where the future radar chart will.
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   BRANCHES,
   BRANCH_ORDER,
@@ -19,6 +20,7 @@ import TrainingSplitEditor from "@/components/TrainingSplitEditor";
 import { cloneTrainingSplit, WEEK_DAYS } from "@/data/trainingSplit";
 import { useSessionStore, useHydrated } from "@/store/useSessionStore";
 import { useAthleteStore } from "@/store/useAthleteStore";
+import { useSessionExitGuard } from "@/components/SessionExitGuard";
 import {
   sessionDayCount,
   dayStreak,
@@ -38,17 +40,25 @@ function initialsOf(name) {
 }
 
 export default function ProfileScreen() {
+  const router = useRouter();
   const athleteName = useAthleteStore((s) => s.name);
   const athleteSex = useAthleteStore((s) => s.sex);
   const goalLabel = getGoalLabel(useAthleteStore((s) => s.goal));
   const onboardedAt = useAthleteStore((s) => s.onboardedAt);
   const trainingSplit = useAthleteStore((s) => s.trainingSplit);
   const setTrainingSplit = useAthleteStore((s) => s.setTrainingSplit);
+  const setAthleteName = useAthleteStore((s) => s.setName);
   const theme = useAthleteStore((s) => s.theme);
   const setTheme = useAthleteStore((s) => s.setTheme);
   const resetAthlete = useAthleteStore((s) => s.reset);
+  const resetProgress = useSessionStore((s) => s.resetProgress);
+  const { requestConfirmation } = useSessionExitGuard();
   const [splitDraft, setSplitDraft] = useState(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsScreen, setSettingsScreen] = useState(false);
+  const [resetConfirmation, setResetConfirmation] = useState("");
+  const [showResetDialog, setShowResetDialog] = useState(false);
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState(athleteName);
 
   const hydrated = useHydrated();
   const allSets = useSessionStore((s) => s.sets);
@@ -82,54 +92,33 @@ export default function ProfileScreen() {
     { label: sessions === 1 ? "Session" : "Sessions", value: sessions },
     { label: "Day streak", value: streak },
   ];
+  const resetPhrase = `I ${athleteName}, wish to reset my progress`;
+  const resetPhraseMatches =
+    Boolean(athleteName.trim()) && resetConfirmation === resetPhrase;
 
-  return (
-    <main className="mx-auto max-w-lg px-5 pb-32 pt-6">
-      <header className="flex items-center justify-between">
-        <BrandMark size={40} />
-        <h1 className="text-lg font-semibold text-white">My Progress</h1>
-        <button
-          type="button"
-          aria-label="Settings"
-          aria-expanded={settingsOpen}
-          onClick={() => setSettingsOpen((open) => !open)}
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-[#2a2000] bg-[#0d0900] text-[#b8a060] transition-colors active:bg-[#1a1400]"
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="h-5 w-5"
+  if (settingsScreen) {
+    return (
+      <main className="mx-auto min-h-dvh max-w-lg px-5 pb-32 pt-6">
+        <header className="flex items-center gap-4">
+          <button
+            type="button"
+            onClick={() => {
+              setSettingsScreen(false);
+              setResetConfirmation("");
+            }}
+            aria-label="Back to My Progress"
+            className="rounded-full border border-[#2a2000] px-3 py-2 text-sm font-semibold text-[#D4AF37]"
           >
-            <path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3" />
-            <path d="M2 14h4m4-6h4m4 8h4" />
-          </svg>
-        </button>
-      </header>
+            ‹ Back
+          </button>
+          <h1 className="text-2xl font-bold text-white">Settings</h1>
+        </header>
 
-      {settingsOpen && (
-        <section
-          aria-label="Settings"
-          className="mt-4 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-sm font-semibold text-white">Settings</p>
-              <p className="mt-1 text-xs text-[#8a7040]">Appearance</p>
-            </div>
-            <button
-              type="button"
-              aria-label="Close settings"
-              onClick={() => setSettingsOpen(false)}
-              className="rounded-full px-2 py-1 text-[#b8a060] active:bg-[#1a1400]"
-            >
-              ×
-            </button>
-          </div>
+        <section className="mt-6 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4">
+          <h2 className="text-sm font-semibold text-white">Appearance</h2>
+          <p className="mt-1 text-xs text-[#8a7040]">
+            Choose your display theme.
+          </p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             {["dark", "light"].map((mode) => {
               const active = theme === mode;
@@ -151,17 +140,254 @@ export default function ProfileScreen() {
             })}
           </div>
         </section>
-      )}
+
+        <section className="mt-6 rounded-2xl border border-rose-700/60 bg-rose-950/20 p-4">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-rose-300">
+            Danger zone
+          </p>
+          <p className="mt-2 text-sm leading-relaxed text-[#b8a060]">
+            Permanently delete your training history and progress. This will not
+            log you out or reset your profile.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setResetConfirmation("");
+              setShowResetDialog(true);
+            }}
+            className="mt-4 min-h-12 w-full rounded-xl border border-rose-500/70 bg-rose-950 px-4 py-3 text-sm font-bold text-rose-100 transition active:bg-rose-900"
+          >
+            Reset all progress
+          </button>
+        </section>
+
+        {showResetDialog && (
+          <div className="fixed inset-0 z-100 flex items-center justify-center bg-black/80 p-5">
+            <section
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="reset-progress-title"
+              aria-describedby="reset-progress-description"
+              className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-rose-700/70 bg-[#0d0900] p-5 shadow-2xl"
+            >
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-rose-300">
+                Danger zone
+              </p>
+              <h2
+                id="reset-progress-title"
+                className="mt-2 text-xl font-semibold text-white"
+              >
+                Reset all progress?
+              </h2>
+              <p
+                id="reset-progress-description"
+                className="mt-2 text-sm leading-relaxed text-[#b8a060]"
+              >
+                This permanently deletes your logged strength sets, completed
+                workouts, skill practice and achievements, fitness sessions, and
+                any active session. This cannot be undone. Your username,
+                profile, and settings will stay; this will not log you out.
+              </p>
+              <form
+                className="mt-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!resetPhraseMatches || !hydrated) return;
+                  resetProgress();
+                  setResetConfirmation("");
+                  setShowResetDialog(false);
+                  setSettingsScreen(false);
+                }}
+              >
+                <label
+                  htmlFor="reset-progress-confirmation"
+                  className="block text-sm font-semibold text-white"
+                >
+                  To confirm, type this exact phrase:
+                </label>
+                <code className="mt-2 block wrap-break-word rounded-lg bg-black/20 p-3 text-sm text-rose-200">
+                  {resetPhrase}
+                </code>
+                <input
+                  id="reset-progress-confirmation"
+                  type="text"
+                  autoComplete="off"
+                  spellCheck="false"
+                  value={resetConfirmation}
+                  onChange={(event) => setResetConfirmation(event.target.value)}
+                  placeholder="Type the confirmation phrase"
+                  className="mt-3 w-full rounded-xl border border-rose-700/50 bg-[#0d0900] px-3 py-3 text-base text-white placeholder:text-[#5a4a20] focus:border-rose-400 focus:outline-none"
+                />
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowResetDialog(false);
+                      setResetConfirmation("");
+                    }}
+                    className="min-h-12 rounded-xl border border-[#3d3000] px-4 py-3 text-sm font-semibold text-[#b8a060]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={!hydrated || !resetPhraseMatches}
+                    className="min-h-12 rounded-xl border border-rose-500/70 bg-rose-950 px-3 py-3 text-sm font-bold text-rose-100 transition disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Reset all progress
+                  </button>
+                </div>
+              </form>
+            </section>
+          </div>
+        )}
+
+        {process.env.NODE_ENV === "development" && (
+          <section className="mt-6 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4">
+            <p className="text-xs font-bold uppercase tracking-widest text-[#8a7040]">
+              Developer tools
+            </p>
+            <h2 className="mt-2 text-lg font-semibold text-white">
+              Reset athlete profile
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#b8a060]">
+              Clear the local athlete profile and return to onboarding. Workout,
+              skill, and fitness history will remain unchanged.
+            </p>
+            <button
+              type="button"
+              onClick={() =>
+                requestConfirmation({
+                  eyebrow: "Developer tools",
+                  title: "Return to onboarding?",
+                  message:
+                    "The local athlete profile will be reset. Workout, skill, and fitness history will remain unchanged.",
+                  confirmLabel: "Back to onboarding",
+                  cancelLabel: "Cancel",
+                  onConfirm: () => {
+                    resetAthlete();
+                    setResetConfirmation("");
+                    router.replace("/onboarding");
+                  },
+                })
+              }
+              className="mt-4 min-h-12 w-full rounded-xl border border-[#3d3000] px-4 py-3 text-sm font-semibold text-[#b8a060] transition active:bg-[#1a1400]"
+            >
+              Back to onboarding
+            </button>
+          </section>
+        )}
+      </main>
+    );
+  }
+
+  return (
+    <main className="mx-auto max-w-lg px-5 pb-32 pt-6">
+      <header className="flex items-center justify-between">
+        <BrandMark size={40} />
+        <h1 className="text-lg font-semibold text-white">My Progress</h1>
+        <button
+          type="button"
+          aria-label="Settings"
+          onClick={() => setSettingsScreen(true)}
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-[#2a2000] bg-[#0d0900] text-[#b8a060] transition-colors active:bg-[#1a1400]"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="h-5 w-5"
+          >
+            <path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3" />
+            <path d="M2 14h4m4-6h4m4 8h4" />
+          </svg>
+        </button>
+      </header>
 
       {/* Identity card */}
       <section className="mt-6 flex items-center gap-4 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4">
         <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-[#D4AF37]/40 bg-[#1a1400] text-xl font-bold text-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.15)]">
           {initialsOf(athleteName)}
         </span>
-        <div className="min-w-0">
-          <p className="truncate text-lg font-semibold text-white">
-            {athleteName || "Athlete"}
-          </p>
+        <div className="min-w-0 flex-1">
+          {editingName ? (
+            <form
+              className="flex items-center gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!nameDraft.trim()) return;
+                setAthleteName(nameDraft);
+                setEditingName(false);
+              }}
+            >
+              <label className="sr-only" htmlFor="athlete-name">
+                Your name
+              </label>
+              <input
+                id="athlete-name"
+                autoFocus
+                maxLength={60}
+                value={nameDraft}
+                onChange={(event) => setNameDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    setNameDraft(athleteName);
+                    setEditingName(false);
+                  }
+                }}
+                className="min-w-0 flex-1 rounded-lg border border-[#3d3000] bg-[#1a1400] px-2 py-1.5 text-base text-white focus:border-[#D4AF37] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={!nameDraft.trim()}
+                className="rounded-lg bg-[#D4AF37] px-3 py-2 text-xs font-semibold text-black disabled:opacity-40"
+              >
+                Save
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNameDraft(athleteName);
+                  setEditingName(false);
+                }}
+                className="rounded-lg px-2 py-2 text-xs font-semibold text-[#b8a060]"
+              >
+                Cancel
+              </button>
+            </form>
+          ) : (
+            <div className="flex items-center gap-2">
+              <p className="truncate text-lg font-semibold text-white">
+                {athleteName || "Athlete"}
+              </p>
+              <button
+                type="button"
+                aria-label="Edit name"
+                onClick={() => {
+                  setNameDraft(athleteName);
+                  setEditingName(true);
+                }}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#b8a060] transition-colors active:bg-[#1a1400]"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-4 w-4"
+                >
+                  <path d="m15 5 4 4M4 20l4-.8L19.3 7.9a2.1 2.1 0 0 0-3-3L5 16.2 4 20Z" />
+                </svg>
+              </button>
+            </div>
+          )}
           {goalLabel && (
             <p className="truncate text-sm text-[#D4AF37]">
               <span aria-hidden="true">✦</span> {goalLabel}
@@ -208,7 +434,7 @@ export default function ProfileScreen() {
               Weekly split
             </p>
             <p className="mt-1 text-xs text-[#5a4a20]">
-              Up to two branches can be scheduled per day.
+              Up to two strength areas can be scheduled per day.
             </p>
           </div>
           {!splitDraft && (
@@ -264,11 +490,7 @@ export default function ProfileScreen() {
                 >
                   <span className="text-sm text-white">{day.label}</span>
                   <span className="text-right text-sm text-[#b8a060]">
-                    {assignment === null
-                      ? "Not set"
-                      : branches.length
-                        ? branches.join(" + ")
-                        : "Rest"}
+                    {branches.length ? branches.join(" + ") : "Rest"}
                   </span>
                 </li>
               );
@@ -277,10 +499,10 @@ export default function ProfileScreen() {
         )}
       </section>
 
-      {/* Branch snapshot */}
+      {/* Strength snapshot */}
       <section className="mt-6 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4">
         <p className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
-          Branches
+          Strength
         </p>
         <ul className="mt-2 divide-y divide-[#2a2000]">
           {BRANCH_ORDER.map((id) => {
@@ -323,15 +545,6 @@ export default function ProfileScreen() {
           })}
         </ul>
       </section>
-
-      {process.env.NODE_ENV === "development" && (
-        <button
-          onClick={resetAthlete}
-          className="mt-6 w-full text-center text-xs text-[#3d3000] active:text-[#8a7040]"
-        >
-          Reset profile (dev only)
-        </button>
-      )}
     </main>
   );
 }

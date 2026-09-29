@@ -1,6 +1,6 @@
 import { BRANCH_ORDER } from "@/data/branches";
 
-// An empty array is an explicit rest day; null means the athlete has not set that day.
+// An empty array is an explicit rest day. Every day has a defined assignment.
 export const WEEK_DAYS = [
   { id: "monday", label: "Monday", shortLabel: "Mon", dateIndex: 1 },
   { id: "tuesday", label: "Tuesday", shortLabel: "Tue", dateIndex: 2 },
@@ -17,24 +17,15 @@ export const DEFAULT_TRAINING_SPLIT = {
   wednesday: [],
   thursday: ["pull"],
   friday: ["legs"],
-  saturday: null,
-  sunday: null,
+  saturday: [],
+  sunday: [],
 };
 
 export function cloneTrainingSplit(split = DEFAULT_TRAINING_SPLIT) {
   return Object.fromEntries(
     WEEK_DAYS.map(({ id }) => {
       const assignment = split[id];
-      return [
-        id,
-        assignment === null
-          ? null
-          : Array.isArray(assignment)
-            ? [...assignment]
-            : DEFAULT_TRAINING_SPLIT[id] === null
-              ? null
-              : [...DEFAULT_TRAINING_SPLIT[id]],
-      ];
+      return [id, Array.isArray(assignment) ? [...assignment] : []];
     }),
   );
 }
@@ -42,14 +33,10 @@ export function cloneTrainingSplit(split = DEFAULT_TRAINING_SPLIT) {
 export function normalizeTrainingSplit(split) {
   return Object.fromEntries(
     WEEK_DAYS.map(({ id }) => {
-      const assignment =
-        split && Object.hasOwn(split, id)
-          ? split[id]
-          : DEFAULT_TRAINING_SPLIT[id];
-      if (assignment === null) return [id, null];
+      const hasAssignment = Boolean(split && Object.hasOwn(split, id));
+      const assignment = hasAssignment ? split[id] : DEFAULT_TRAINING_SPLIT[id];
       if (!Array.isArray(assignment)) {
-        const fallback = DEFAULT_TRAINING_SPLIT[id];
-        return [id, fallback === null ? null : [...fallback]];
+        return [id, hasAssignment ? [] : [...DEFAULT_TRAINING_SPLIT[id]]];
       }
       return [
         id,
@@ -93,8 +80,7 @@ export function getScheduleForDate(split, date = new Date()) {
   return {
     dayId,
     branchIds: Array.isArray(assignment) ? assignment : [],
-    isRestDay: Array.isArray(assignment) && assignment.length === 0,
-    isUnscheduled: assignment === null,
+    isRestDay: assignment.length === 0,
   };
 }
 

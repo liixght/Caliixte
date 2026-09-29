@@ -1,10 +1,10 @@
 "use client";
 
-// Onboarding: pitch -> name -> "legendary journey" -> body (male/female figure
-// for the profile heatmap) -> optional goal -> Branch view.
+// Onboarding: app introduction -> name -> journey -> body -> optional goal ->
+// training split -> device-specific install guidance.
 // Local only (Zustand + localStorage). No auth.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { APP_NAME, APP_TAGLINE } from "@/config";
 import { GOAL_PRESETS } from "@/data/goals";
@@ -13,7 +13,7 @@ import BrandMark from "@/components/BrandMark";
 import { cloneTrainingSplit } from "@/data/trainingSplit";
 import { useAthleteStore } from "@/store/useAthleteStore";
 
-const STEPS = ["pitch", "name", "journey", "body", "goal", "split"];
+const STEPS = ["pitch", "name", "journey", "body", "goal", "split", "install"];
 
 const primaryBtn =
   "w-full rounded-xl bg-[#D4AF37] py-3.5 text-center font-semibold text-black shadow-[0_0_24px_rgba(212,175,55,0.35)] transition active:scale-[0.98] disabled:bg-[#1a1400] disabled:text-[#5a4a20] disabled:shadow-none";
@@ -28,6 +28,7 @@ export default function OnboardingPage() {
   const [nameInput, setNameInput] = useState("");
   const [presetId, setPresetId] = useState(null);
   const [goalText, setGoalText] = useState("");
+  const [deviceType, setDeviceType] = useState("other");
 
   const { setName, setSex, setGoal, setTrainingSplit, completeOnboarding } =
     useAthleteStore();
@@ -40,6 +41,22 @@ export default function OnboardingPage() {
 
   const current = STEPS[step];
   const next = () => setStep((s) => Math.min(s + 1, STEPS.length - 1));
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      const agent = navigator.userAgent;
+      const isIPadOS =
+        navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+      if (/iPhone|iPad|iPod/i.test(agent) || isIPadOS) {
+        setDeviceType("ios");
+      } else if (/Android/i.test(agent)) {
+        setDeviceType("android");
+      } else if (/Macintosh|Mac OS/i.test(agent)) {
+        setDeviceType("mac");
+      }
+    }, 0);
+    return () => window.clearTimeout(timeout);
+  }, []);
 
   function submitName(e) {
     e.preventDefault();
@@ -55,8 +72,12 @@ export default function OnboardingPage() {
     next();
   }
 
-  function finishOnboarding() {
+  function saveSplitAndContinue() {
     setTrainingSplit(splitDraft);
+    next();
+  }
+
+  function finishOnboarding() {
     completeOnboarding();
     router.replace("/");
   }
@@ -253,8 +274,8 @@ export default function OnboardingPage() {
               Choose your training split
             </h1>
             <p className="mt-2 text-[#8a7040]">
-              Set the days for each branch. Or you can leave it as is. <br />{" "}
-              Can be edited later.
+              Choose your training days. or use the recommended split,
+              you can edit your split any time from your profile.
             </p>
             <div className="mt-6 max-h-[50dvh] overflow-y-auto pr-1">
               <TrainingSplitEditor
@@ -262,8 +283,59 @@ export default function OnboardingPage() {
                 onChange={setSplitDraft}
               />
             </div>
-            <button onClick={finishOnboarding} className={`${primaryBtn} mt-6`}>
+            <button
+              onClick={saveSplitAndContinue}
+              className={`${primaryBtn} mt-6`}
+            >
               Save split & continue
+            </button>
+          </section>
+        )}
+
+        {current === "install" && (
+          <section className="relative isolate overflow-hidden rounded-3xl border border-[#2a2000] bg-[#0d0900] p-6 text-center shadow-[0_16px_48px_rgba(0,0,0,0.32)]">
+            <div
+              className="absolute inset-0 -z-10 opacity-35"
+              style={{
+                backgroundImage:
+                  "linear-gradient(180deg, rgb(7 8 9 / 35%), rgb(7 8 9 / 15%)), url('/images/greek-statue-back.png')",
+                backgroundPosition: "center 60%",
+                backgroundSize: "cover",
+              }}
+            />
+            <BrandMark size={56} className="mx-auto" />
+            <p className="mt-6 text-xs font-bold uppercase tracking-[0.28em] text-[#D4AF37]">
+              Welcome to Caliixte{name ? `, ${name}` : ""}
+            </p>
+            <h1 className="mt-3 text-3xl font-bold leading-tight text-white">
+              Your next chapter starts now.
+            </h1>
+            <p className="mt-3 text-sm leading-relaxed text-[#b8a060]">
+              Add Caliixte to your home screen for a focused, app-like training
+              experience.
+            </p>
+            <div className="mt-6 rounded-2xl border border-[#2a2000] bg-[#0d0900]/90 p-4 text-left">
+              <p className="text-xs font-bold uppercase tracking-widest text-[#D4AF37]">
+                {deviceType === "ios"
+                  ? "Install on iPhone or iPad"
+                  : deviceType === "android"
+                    ? "Install on Android"
+                    : deviceType === "mac"
+                      ? "Install on your Mac"
+                      : "Install on your device"}
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-[#b8a060]">
+                {deviceType === "ios"
+                  ? "In Safari, tap Share, then choose Add to Home Screen and confirm."
+                  : deviceType === "android"
+                    ? "In Chrome, open the browser menu and choose Install app or Add to Home screen."
+                    : deviceType === "mac"
+                      ? "In Safari, choose File → Add to Dock. In Chrome, use the install icon in the address bar or the browser menu."
+                      : "Open the browser menu and look for Install app or Add to Home screen. On iPhone or iPad, use Safari’s Share menu and choose Add to Home Screen."}
+              </p>
+            </div>
+            <button onClick={finishOnboarding} className={`${primaryBtn} mt-6`}>
+              Enter Caliixte
             </button>
           </section>
         )}

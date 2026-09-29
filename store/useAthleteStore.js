@@ -49,7 +49,7 @@ export const useAthleteStore = create(
     }),
     {
       name: "athlete-profile-v1",
-      version: 3,
+      version: 4,
       migrate: (persisted) => {
         const profile = persisted ?? {};
         return {
