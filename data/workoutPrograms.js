@@ -22,7 +22,7 @@ export const PRESCRIPTION_DEFAULTS = {
     strength: { min: 10, max: 15 },
     core: { min: 10, max: 20 },
   },
-  holdSeconds: { min: 15, max: 20 },
+  holdSeconds: { min: 30, max: 120 },
 };
 
 // Each phase uses a compact session assembled from movements already in the
@@ -58,7 +58,7 @@ export const WORKOUT_PROGRAMS = {
     2: ["core-long-lever-plank", "core-hanging-knee-raise"],
     3: ["core-hollow-tuck", "core-lying-leg-raise"],
     4: ["core-hollow-full", "core-shoulder-taps"],
-    5: ["core-l-sit", "core-tuck-dragon-flag"],
+    5: ["core-tuck-l-sit", "core-l-sit"],
     6: ["core-dragon-flag", "core-dragon-flag-negative"],
   },
 };

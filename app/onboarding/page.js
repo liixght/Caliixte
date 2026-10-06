@@ -326,7 +326,7 @@ export default function OnboardingPage() {
               </p>
               <p className="mt-2 text-sm leading-relaxed text-[#b8a060]">
                 {deviceType === "ios"
-                  ? "In Safari, tap Share, then choose Add to Home Screen and confirm."
+                  ? "In Safari, tap the menu, tap 'Share', then more, then choose 'Add to Home Screen' and confirm."
                   : deviceType === "android"
                     ? "In Chrome, open the browser menu and choose Install app or Add to Home screen."
                     : deviceType === "mac"

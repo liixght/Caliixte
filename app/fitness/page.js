@@ -383,7 +383,7 @@ export default function FitnessPage() {
           </button>
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
-              Workout runner
+              Active Session
             </p>
             <h1 className="text-xl font-bold text-white">
               {activeWorkout?.name ?? activityName(activeRunType)}

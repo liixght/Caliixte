@@ -57,16 +57,15 @@ export const SKILL_STEPS = {
     muscles: ["abs", "triceps", "deltoids"],
     media: {
       ...EMPTY_MEDIA,
-      posterUrl: "/images/poster-images/full-l-sit.png"
+      posterUrl: "/images/poster-images/full-l-sit.png",
     },
     name: "Full L-Sit",
     mode: "hold",
     cue: "The final progression, legs fully extended, taking on the most tension",
     regressions: ["Drop one leg down, and make "],
-    linkedMovementIds: [
-    ],
+    linkedMovementIds: [],
   },
-  
+
   // Frog / Crow stand related
   "frog-crow-stand": {
     id: "frog-crow-stand",
@@ -100,58 +99,153 @@ export const SKILL_STEPS = {
   },
 
   // ELBOW LEVER RELATED
-    "straddle-elbow-lever": {
-      id: "straddle-elbow-lever",
-      muscles: ["chest", "biceps", "abs", "lower-back"],
-      media: EMPTY_MEDIA,
-      name: "Straddle elbow lever",
-      mode: "hold",
-      cue: "Find a stable balance point with your elbows supporting your torso; use a soft landing area.",
-      regressions: [
-        "Keep your feet on the floor while you find the elbow support position.",
-        "Lift one foot at a time over a padded surface.",
-      ],
-      linkedMovementIds: [],
+  "straddle-elbow-lever": {
+    id: "straddle-elbow-lever",
+    muscles: ["chest", "biceps", "abs", "lower-back"],
+    media: EMPTY_MEDIA,
+    name: "Straddle elbow lever",
+    mode: "hold",
+    cue: "Find a stable balance point with your elbows supporting your torso; use a soft landing area.",
+    regressions: [
+      "Keep your feet on the floor while you find the elbow support position.",
+      "Lift one foot at a time over a padded surface.",
+    ],
+    linkedMovementIds: [],
+  },
+  "one-leg-elbow-lever": {
+    id: "one-leg-elbow-lever",
+    muscles: ["chest", "biceps", "abs", "lower-back"],
+    media: EMPTY_MEDIA,
+    name: "One-leg elbow lever",
+    mode: "hold",
+    cue: "Extend one leg at a time while keeping your balance controlled.",
+    regressions: [
+      "Return to a straddle elbow lever with both legs bent.",
+      "Extend the leg only partway and keep the other foot close to the floor.",
+    ],
+    linkedMovementIds: [],
+  },
+  "elbow-lever": {
+    id: "elbow-lever",
+    muscles: ["chest", "biceps", "abs", "lower-back"],
+    media: {
+      ...EMPTY_MEDIA,
+      posterUrl: "/images/poster-images/full-elbow-lever.png",
     },
-    "one-leg-elbow-lever": {
-      id: "one-leg-elbow-lever",
-      muscles: ["chest", "biceps", "abs", "lower-back"],
-      media: EMPTY_MEDIA,
-      name: "One-leg elbow lever",
-      mode: "hold",
-      cue: "Extend one leg at a time while keeping your balance controlled.",
-      regressions: [
-        "Return to a straddle elbow lever with both legs bent.",
-        "Extend the leg only partway and keep the other foot close to the floor.",
-      ],
-      linkedMovementIds: [],
+    name: "Elbow lever",
+    mode: "hold",
+    cue: "Extend both legs into the lever while maintaining a stable balance point.",
+    regressions: [
+      "Use a one-leg elbow lever or a straddle variation.",
+      "Keep one or both toes lightly supported while refining your balance.",
+    ],
+    linkedMovementIds: ["one-leg-elbow-lever"],
+  },
+
+  // HANDSTAND RELATED
+
+  handstand: {
+    id: "handstand",
+    muscles: ["chest", "biceps", "abs", "lower-back"],
+    media: {
+      ...EMPTY_MEDIA,
+      posterUrl: "/images/poster-images/handstand-hold.png",
     },
-    "elbow-lever": {
-      id: "elbow-lever",
-      muscles: ["chest", "biceps", "abs", "lower-back"],
-      media: {
-        ...EMPTY_MEDIA,
-        posterUrl: "/images/poster-images/full-elbow-lever.png"
-      },
-      name: "Elbow lever",
-      mode: "hold",
-      cue: "Extend both legs into the lever while maintaining a stable balance point.",
-      regressions: [
-        "Use a one-leg elbow lever or a straddle variation.",
-        "Keep one or both toes lightly supported while refining your balance.",
-      ],
-      linkedMovementIds: [
-        "one-leg-elbow-lever"
-      ],
+    name: "Handstand",
+    mode: "hold",
+    cue: "The foundation of balance, body fully extended straight in the air, with arms fully supporting your weight.",
+    regressions: [
+      "Perform the handstand facing a wall, or have someone spot you and keep you in check if you lose balance. Make sure you're spending more time suspended in the air.",
+    ],
+    linkedMovementIds: [""],
+  },
+  "pike-hold": {
+    id: "pike-hold",
+    muscles: ["chest", "biceps", "abs", "lower-back"],
+    media: {
+      ...EMPTY_MEDIA,
+      posterUrl: "/images/poster-images/handstand-hold.png",
+    },
+    name: "Pike Hold",
+    mode: "hold",
+    cue: "",
+    regressions: [
+      "Perform the handstand facing a wall, or have someone spot you and keep you in check if you lose balance. Make sure you're spending more time suspended in the air.",
+    ],
+    linkedMovementIds: [""],
+  },
+  "pike-pushups": {
+    id: "pike-pushups",
+    muscles: ["chest", "biceps", "abs", "lower-back"],
+    media: {
+      ...EMPTY_MEDIA,
+      posterUrl: "/images/poster-images/handstand-hold.png",
+    },
+    name: "Pike Pushups",
+    mode: "reps",
+    cue: "Get into a pike hold, In a controlled manner, lean forwards and downwards keeping your forearm straight, and engaging your shoulders, drive back upwards and backwards till your arms are straight in a pike hold.",
+    regressions: [
+      "If you cannot drive back up, simply lowering down as slowly as you can build the strength for your first rep.",
+    ],
+    linkedMovementIds: [""],
+  },
+  "pike-lift-offs": {
+    id: "pike-lift-offs",
+    muscles: ["chest", "biceps", "abs", "lower-back"],
+    media: {
+      ...EMPTY_MEDIA,
+      posterUrl: "/images/poster-images/handstand-hold.png",
+    },
+    name: "Pike Lift Offs",
+    mode: "reps",
+    cue: "",
+    regressions: [""],
+    linkedMovementIds: [""],
   },
 
   // FRONT-LEVER RELATED
+  "tucked-front-lever": {
+    id: "tucked-front-lever",
+    muscles: ["abs", "trapezius", "lower-back", "upper-back", "forearm"],
+    media: {
+      ...EMPTY_MEDIA,
+    },
+    name: "Tucked Front Lever",
+    mode: "hold",
+    cue: "Grab the bar tightly and tuck your knees to your chest as you begin pulling your body upwards till your back is parallel to the ground.",
+    regressions: ["do it in short bursts if you cannot hold for long enough"],
+    linkedMovementIds: [],
+  },
+  "adv-tucked-front-lever": {
+    id: "adv-tucked-front-lever",
+    muscles: ["abs", "trapezius", "lower-back", "upper-back", "forearm"],
+    media: {
+      ...EMPTY_MEDIA,
+    },
+    name: "Advanced Tucked Front Lever",
+    mode: "hold",
+    cue: "From a tucked front lever slowly move your knees away from your chest while engaging your scapula and upper back tightly.",
+    regressions: ["Extend and alternate one leg to reduce tension."],
+    linkedMovementIds: [],
+  },
+  "ice-cream-makers": {
+    id: "ice-cream-makers",
+    muscles: ["abs", "trapezius", "lower-back", "upper-back", "forearm"],
+    media: {
+      ...EMPTY_MEDIA,
+    },
+    name: "Ice Cream Makers",
+    mode: "reps",
+    cue: "Position yourself at the top of a pull up, engage your core and stiffen your body, gain some momentum through a slight swing and quickly lower yourself down by pushing away from the bar while raising your legs until you are in a full front lever position for a second, then pull yourself back up to the starting position. Repeat for reps.",
+    regressions: ["Extend and alternate one leg to reduce tension."],
+    linkedMovementIds: [],
+  },
   "front-lever": {
     id: "front-lever",
     muscles: ["abs", "trapezius", "lower-back", "upper-back", "forearm"],
     media: {
       ...EMPTY_MEDIA,
-      posterUrl: "/images/poster-images/full-front-lever.png"
+      posterUrl: "/images/poster-images/full-front-lever.png",
     },
     name: "Full Front Lever",
     mode: "hold",
@@ -271,10 +365,7 @@ export const SKILL_STEPS = {
     ],
     linkedMovementIds: [],
   },
-
-
 };
-
 
 // SKILL PATHS
 
@@ -307,25 +398,33 @@ export const SKILL_PATHS = [
       "planche-lean",
       "frog-crow-stand",
       "straight-arm-frog-crow",
-      "l-sit"
+      "l-sit",
     ],
     source: BALANCE_SOURCE,
   },
+
   // ELBOW-LEVER
   {
     id: "elbow-lever",
     name: "Elbow Lever",
     category: "Balance",
     difficulty: "Beginner",
-    summary:
-      "Master bent-arm balance in this beginner friendly path.",
-    stepIds: [
-      "straddle-elbow-lever",
-      "one-leg-elbow-lever",
-      "elbow-lever",
-    ],
+    summary: "Master bent-arm balance in this beginner friendly path.",
+    stepIds: ["straddle-elbow-lever", "one-leg-elbow-lever", "elbow-lever"],
     source: ELBOW_LEVER_SOURCE,
   },
+
+  // HANDSTAND
+  {
+    id: "handstand",
+    name: "Handstand",
+    category: "Balance",
+    difficulty: "Intermediary",
+    summary: "A full guide to unlocking foundational balance.",
+    stepIds: ["pike-hold", "pike-pushups", "pike-lift-offs", "handstand"],
+    source: "",
+  },
+
   // FRONT-LEVER
   {
     id: "front-lever",
@@ -335,10 +434,14 @@ export const SKILL_PATHS = [
     summary:
       "A long-term straight-arm pull-strength progression from scapular control and tucked holds to the full hold.",
     stepIds: [
+      "tucked-front-lever",
+      "adv-tucked-front-lever",
+      "ice-cream-makers",
       "front-lever",
     ],
     source: "",
   },
+
   // PLANCHE
   {
     id: "planche",
