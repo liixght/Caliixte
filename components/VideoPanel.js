@@ -1,6 +1,6 @@
-export default function VideoPanel({ title, media = {} }) {
-  const videoUrl = media.videoUrl;
-  const posterUrl = media.posterUrl || media.imageUrl;
+export default function VideoPanel({ title = "Movement", media }) {
+  const videoUrl = media?.videoUrl;
+  const posterUrl = media?.posterUrl || media?.imageUrl;
   const posterStyle = posterUrl
     ? {
         backgroundImage: `linear-gradient(180deg, rgb(7 8 9 / 14%), rgb(7 8 9 / 58%)), url("${posterUrl}")`,

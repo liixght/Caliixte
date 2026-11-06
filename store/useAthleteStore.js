@@ -7,6 +7,7 @@ import {
   DEFAULT_TRAINING_SPLIT,
   normalizeTrainingSplit,
 } from "@/data/trainingSplit";
+import { validateAthleteName } from "@/lib/moderation";
 
 // The athlete's local profile. No auth yet — this is the client-side shape
 // that the future Supabase `athletes` row will mirror.
@@ -23,7 +24,14 @@ export const useAthleteStore = create(
       theme: "dark",
       onboardedAt: null,
 
-      setName: (name) => set({ name: name.trim() }),
+      // Returns a result instead of void so callers can surface the reason.
+      // Every name write goes through here, so no screen can bypass the rule.
+      setName: (name) => {
+        const result = validateAthleteName(name);
+        if (!result.ok) return result;
+        set({ name: result.name });
+        return result;
+      },
 
       setSex: (sex) => set({ sex }),
 

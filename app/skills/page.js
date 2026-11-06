@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { APP_NAME } from "@/config";
 import BrandMark from "@/components/BrandMark";
 import { SKILL_CATEGORIES, SKILL_PATHS, SKILL_STEPS } from "@/data/skills";
+import { asArray } from "@/lib/dataWarnings";
 import SkillPracticeScreen from "@/components/SkillPracticeScreen";
 import { MuscleGroupStrip } from "@/components/MuscleGroupStrip";
 import PosterBackground from "@/components/PosterBackground";
@@ -27,8 +28,9 @@ function SkillsBackground() {
 }
 
 function formatBest(step, records) {
-  const values = records
-    .map((record) => (step.mode === "hold" ? record.holdSeconds : record.reps))
+  if (!step) return null;
+  const values = asArray(records)
+    .map((record) => (step.mode === "hold" ? record?.holdSeconds : record?.reps))
     .filter((value) => Number.isFinite(value));
   if (values.length === 0) return null;
   const best = Math.max(...values);
@@ -65,22 +67,24 @@ export default function SkillsScreen() {
     );
 
     for (const record of skillSets) {
-      records[record.stepId]?.push(record);
+      records[record?.stepId]?.push(record);
     }
     for (const step of Object.values(SKILL_STEPS)) {
       for (const set of sets) {
-        if (step.linkedMovementIds.includes(set.movementId)) {
-          records[step.id].push(set);
+        if (asArray(step?.linkedMovementIds).includes(set?.movementId)) {
+          records[step?.id]?.push(set);
         }
       }
     }
     return records;
   }, [sets, skillSets]);
 
-  const visiblePaths = SKILL_PATHS.filter(
-    (path) => category === "All skills" || path.category === category,
+  const visiblePaths = asArray(SKILL_PATHS).filter(
+    (path) => category === "All skills" || path?.category === category,
   );
-  const selectedPath = SKILL_PATHS.find((path) => path.id === selectedPathId);
+  const selectedPath = asArray(SKILL_PATHS).find(
+    (path) => path?.id === selectedPathId,
+  );
 
   function openPath(pathId) {
     setSelectedPathId(pathId);
@@ -113,15 +117,21 @@ export default function SkillsScreen() {
   }
 
   if (selectedPath) {
-    const pathCompletedCount = selectedPath.stepIds.filter((stepId) =>
+    // Only steps that actually resolve are rendered. A broken reference in the
+    // data is skipped instead of crashing the roadmap.
+    const pathSteps = asArray(selectedPath.stepIds)
+      .map((stepId) => ({ stepId, step: SKILL_STEPS[stepId] }))
+      .filter(({ step }) => step);
+
+    const pathCompletedCount = pathSteps.filter(({ stepId }) =>
       completedStepIds.has(stepId),
     ).length;
-    const pathLogCount = selectedPath.stepIds.reduce(
-      (total, stepId) => total + (recordsByStepId[stepId]?.length ?? 0),
+    const pathLogCount = pathSteps.reduce(
+      (total, { stepId }) => total + (recordsByStepId[stepId]?.length ?? 0),
       0,
     );
-    const furthestActiveIndex = selectedPath.stepIds.reduce(
-      (furthest, stepId, index) =>
+    const furthestActiveIndex = pathSteps.reduce(
+      (furthest, { stepId }, index) =>
         completedStepIds.has(stepId) || recordsByStepId[stepId]?.length
           ? index
           : furthest,
@@ -168,7 +178,7 @@ export default function SkillsScreen() {
           >
             <div className="flex justify-between gap-3 text-sm">
               <span className="font-semibold text-white">
-                {pathCompletedCount} of {selectedPath.stepIds.length} steps
+                {pathCompletedCount} of {pathSteps.length} steps
                 achieved
               </span>
               <span className="text-[#8a7040]">
@@ -179,14 +189,14 @@ export default function SkillsScreen() {
               role="progressbar"
               aria-label="Roadmap steps achieved"
               aria-valuemin={0}
-              aria-valuemax={selectedPath.stepIds.length}
+              aria-valuemax={pathSteps.length}
               aria-valuenow={pathCompletedCount}
               className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#2a2000]"
             >
               <div
                 className="h-full rounded-full bg-[#D4AF37] transition-all"
                 style={{
-                  width: `${(pathCompletedCount / selectedPath.stepIds.length) * 100}%`,
+                  width: `${pathSteps.length ? (pathCompletedCount / pathSteps.length) * 100 : 0}%`,
                 }}
               />
             </div>
@@ -197,13 +207,12 @@ export default function SkillsScreen() {
           </section>
 
           <ol className="mt-6" aria-label={`${selectedPath.name} progression`}>
-            {selectedPath.stepIds.map((stepId, index) => {
-              const step = SKILL_STEPS[stepId];
+            {pathSteps.map(({ stepId, step }, index) => {
               const stepRecords = recordsByStepId[stepId] ?? [];
               const achieved = completedStepIds.has(stepId);
               const isFurthest = index === furthestActiveIndex;
               const isSuggested =
-                furthestActiveIndex < selectedPath.stepIds.length - 1 &&
+                furthestActiveIndex < pathSteps.length - 1 &&
                 index === furthestActiveIndex + 1;
               const best = formatBest(step, stepRecords);
               const status = achieved
@@ -232,7 +241,7 @@ export default function SkillsScreen() {
                     >
                       {achieved ? "✓" : index + 1}
                     </span>
-                    {index < selectedPath.stepIds.length - 1 && (
+                    {index < pathSteps.length - 1 && (
                       <span className="my-1 w-px flex-1 bg-[#2a2000]" />
                     )}
                   </div>
@@ -343,32 +352,44 @@ export default function SkillsScreen() {
             <p className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
               Starting reference
             </p>
-            <a
-              href={selectedPath.source.url}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-2 inline-block text-sm font-medium text-[#D4AF37] underline underline-offset-4"
-            >
-              {selectedPath.source.title} ↗
-            </a>
-            <p className="mt-2 text-xs leading-relaxed text-[#8a7040]">
-              {selectedPath.source.note} Progression standards are editable in
-              the coach-owned skill data.
-            </p>
+            {selectedPath.source?.url ? (
+              <>
+                <a
+                  href={selectedPath.source.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-2 inline-block text-sm font-medium text-[#D4AF37] underline underline-offset-4"
+                >
+                  {selectedPath.source.title} ↗
+                </a>
+                {selectedPath.source.note && (
+                  <p className="mt-2 text-xs leading-relaxed text-[#8a7040]">
+                    {selectedPath.source.note} Progression standards are editable
+                    in the coach-owned skill data.
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="mt-2 text-xs leading-relaxed text-[#8a7040]">
+                No external reference yet — progression standards are
+                coach-curated in the skill data.
+              </p>
+            )}
           </aside>
         </main>
       </>
     );
   }
 
-  const totalSteps = SKILL_PATHS.reduce(
-    (total, path) => total + path.stepIds.length,
+  const totalSteps = asArray(SKILL_PATHS).reduce(
+    (total, path) => total + asArray(path?.stepIds).length,
     0,
   );
-  const totalAchieved = SKILL_PATHS.reduce(
+  const totalAchieved = asArray(SKILL_PATHS).reduce(
     (total, path) =>
       total +
-      path.stepIds.filter((stepId) => completedStepIds.has(stepId)).length,
+      asArray(path?.stepIds).filter((stepId) => completedStepIds.has(stepId))
+        .length,
     0,
   );
   const totalPracticeSets = Object.values(recordsByStepId).reduce(
@@ -450,36 +471,36 @@ export default function SkillsScreen() {
             </span>
           </div>
           <ol className="space-y-3">
-            {visiblePaths.map((path) => {
-              const achievedCount = path.stepIds.filter((stepId) =>
+            {visiblePaths.map((path, pathIndex) => {
+              const pathStepIds = asArray(path?.stepIds);
+              const achievedCount = pathStepIds.filter((stepId) =>
                 completedStepIds.has(stepId),
               ).length;
-              const logCount = path.stepIds.reduce(
+              const logCount = pathStepIds.reduce(
                 (total, stepId) =>
                   total + (recordsByStepId[stepId]?.length ?? 0),
                 0,
               );
+              const lastStep = pathStepIds.length
+                ? SKILL_STEPS[pathStepIds[pathStepIds.length - 1]]
+                : null;
 
               return (
-                <li key={path.id}>
+                <li key={path?.id ?? `path-${pathIndex}`}>
                   <button
                     type="button"
-                    onClick={() => openPath(path.id)}
+                    onClick={() => openPath(path?.id)}
                     className="relative isolate w-full overflow-hidden rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4 text-left transition-colors active:bg-[#1a1400]"
                   >
-                    <PosterBackground
-                      media={
-                        SKILL_STEPS[path.stepIds[path.stepIds.length - 1]].media
-                      }
-                    />
+                    <PosterBackground media={lastStep?.media} />
                     <span className="relative z-10 block">
                       <span className="flex items-start justify-between gap-3">
                         <span>
                           <span className="block text-xs font-semibold uppercase tracking-widest text-[#D4AF37]">
-                            {path.difficulty} · {path.category}
+                            {path?.difficulty} · {path?.category}
                           </span>
                           <span className="mt-1 block text-lg font-semibold text-white">
-                            {path.name}
+                            {path?.name}
                           </span>
                         </span>
                         <span
@@ -490,11 +511,11 @@ export default function SkillsScreen() {
                         </span>
                       </span>
                       <span className="mt-2 block text-sm leading-relaxed text-[#b8a060]">
-                        {path.summary}
+                        {path?.summary}
                       </span>
                       <span className="mt-4 flex items-center justify-between gap-3 border-t border-[#2a2000] pt-3 text-xs">
                         <span className="text-[#8a7040]">
-                          {achievedCount}/{path.stepIds.length} steps achieved
+                          {achievedCount}/{pathStepIds.length} steps achieved
                         </span>
                         <span className="text-[#8a7040]">
                           {logCount} practice {logCount === 1 ? "set" : "sets"}

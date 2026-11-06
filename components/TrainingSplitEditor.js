@@ -37,7 +37,9 @@ export default function TrainingSplitEditor({ value, onChange }) {
                 <span className="text-right text-xs text-[#8a7040]">
                   {isRestDay
                     ? "Rest day"
-                    : selected.map((id) => BRANCHES[id].name).join(" + ")}
+                    : selected
+                        .map((id) => BRANCHES[id]?.name ?? id)
+                        .join(" + ")}
                 </span>
               </div>
 
@@ -85,7 +87,7 @@ export default function TrainingSplitEditor({ value, onChange }) {
                           : "border-[#3d3000] bg-[#1a1400] text-[#b8a060] active:border-[#D4AF37]"
                       }`}
                     >
-                      {BRANCHES[branchId].name}
+                      {BRANCHES[branchId]?.name ?? branchId}
                     </button>
                   );
                 })}

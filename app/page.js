@@ -8,6 +8,7 @@
 import { useMemo, useState } from "react";
 import { APP_NAME } from "@/config";
 import { BRANCHES, BRANCH_ORDER, PHASE_LABELS } from "@/data/branches";
+import { asArray } from "@/lib/dataWarnings";
 import { getGoalLabel } from "@/data/goals";
 import { getScheduleForDate } from "@/data/trainingSplit";
 import BottomSheet from "@/components/BottomSheet";
@@ -41,6 +42,7 @@ export default function HomeScreen() {
   const restDayMessage =
     REST_DAY_MESSAGES[new Date().getUTCDay() % REST_DAY_MESSAGES.length];
   const branch = BRANCHES[branchId];
+  const phases = asArray(branch?.phases);
 
   const athleteName = useAthleteStore((s) => s.name);
   const goalLabel = getGoalLabel(useAthleteStore((s) => s.goal));
@@ -59,7 +61,7 @@ export default function HomeScreen() {
   const todayBranches = useMemo(
     () =>
       BRANCH_ORDER.filter((id) => today.some((s) => s.branchId === id)).map(
-        (id) => BRANCHES[id].name,
+        (id) => BRANCHES[id]?.name ?? id,
       ),
     [today],
   );
@@ -141,7 +143,9 @@ export default function HomeScreen() {
             </span>
             <span className="text-right text-sm font-medium text-[#D4AF37]">
               {scheduledBranchIds.length
-                ? scheduledBranchIds.map((id) => BRANCHES[id].name).join(" + ")
+                ? scheduledBranchIds
+                    .map((id) => BRANCHES[id]?.name ?? id)
+                    .join(" + ")
                 : "Rest day"}
             </span>
           </div>
@@ -168,7 +172,7 @@ export default function HomeScreen() {
                     className="rounded-xl bg-[#D4AF37] px-3 py-3 text-left text-black shadow-[0_0_24px_rgba(212,175,55,0.3)] transition active:scale-[0.99]"
                   >
                     <span className="block text-xs font-bold uppercase tracking-widest opacity-70">
-                      Start {BRANCHES[id].name}
+                      Start {BRANCHES[id]?.name ?? id}
                     </span>
                     <span className="mt-0.5 block truncate font-semibold">
                       Phase {phaseNumber}
@@ -191,8 +195,8 @@ export default function HomeScreen() {
                     Repeat last phase workout
                   </span>
                   <span className="block truncate font-semibold">
-                    {continueTarget.branch.name} · Phase{" "}
-                    {continueTarget.phase.phase}
+                    {continueTarget.branch?.name ?? continueTarget.branchId} ·
+                    Phase {continueTarget.phase.phase}
                   </span>
                 </span>
               </button>
@@ -223,7 +227,7 @@ export default function HomeScreen() {
                 }`}
               >
                 <span className="block text-sm font-semibold">
-                  {BRANCHES[id].name}
+                  {BRANCHES[id]?.name ?? id}
                 </span>
                 <span
                   className={`block text-[10px] font-semibold ${
@@ -239,8 +243,8 @@ export default function HomeScreen() {
 
         {/* Phase ladder */}
         <ol className="mt-6">
-          {branch.phases.map((p, i) => {
-            const isLast = i === branch.phases.length - 1;
+          {phases.map((p, i) => {
+            const isLast = i === phases.length - 1;
             const isSummit = p.phase === 6;
             const state =
               p.phase < currentPhase
@@ -248,8 +252,9 @@ export default function HomeScreen() {
                 : p.phase === currentPhase
                   ? "current"
                   : "ahead";
-            const benchmark = p.movements.find((mv) => mv.benchmark);
-            const variations = p.movements.length - 1;
+            const movements = asArray(p?.movements);
+            const benchmark = movements.find((mv) => mv?.benchmark) ?? null;
+            const variations = movements.length - 1;
             const last = lastSetInPhase(sets, branchId, p.phase);
 
             const circle = {
@@ -295,7 +300,7 @@ export default function HomeScreen() {
                     isSummit ? "border-[#D4AF37]/40 py-5" : ""
                   } ${state === "behind" ? "opacity-75" : ""}`}
                 >
-                  <PosterBackground media={benchmark.media} />
+                  <PosterBackground media={benchmark?.media} />
                   <span className="relative z-10 min-w-0">
                     <span
                       className={`block text-xs font-semibold uppercase tracking-widest ${
@@ -306,7 +311,7 @@ export default function HomeScreen() {
                     >
                       {isSummit
                         ? "Phase 6 — The Skill"
-                        : `Phase ${p.phase} — ${PHASE_LABELS[p.phase]}`}
+                        : `Phase ${p.phase} — ${PHASE_LABELS[p.phase] ?? "Training"}`}
                       {state === "current" && !isSummit && (
                         <span className="ml-2 text-white/70">
                           · You are here
@@ -318,7 +323,7 @@ export default function HomeScreen() {
                         isSummit ? "text-lg" : ""
                       }`}
                     >
-                      {benchmark.name}
+                      {benchmark?.name ?? "Benchmark not set"}
                       {variations > 0 && (
                         <span className="ml-2 text-xs font-normal text-[#5a4a20]">
                           +{variations}{" "}
@@ -328,7 +333,7 @@ export default function HomeScreen() {
                     </span>
                     <span className="mt-1 block truncate text-xs text-[#8a7040]">
                       {last
-                        ? `Last: ${last.movement.name} · ${formatSetMetric(last.set, last.movement.mode)} · ${relativeDay(last.set.loggedAt)}`
+                        ? `Last: ${last.movement?.name ?? "Unknown movement"} · ${formatSetMetric(last.set, last.movement?.mode)} · ${relativeDay(last.set.loggedAt)}`
                         : "Not started"}
                     </span>
                   </span>

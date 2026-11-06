@@ -1,4 +1,5 @@
 import { BRANCH_ORDER, getMovement } from "@/data/branches";
+import { asArray, reportDataIssue } from "@/lib/dataWarnings";
 
 // Editable V1 prescription defaults. The movement catalog remains in branches.js;
 // this file decides what appears in a guided session at each branch phase.
@@ -16,7 +17,7 @@ export const PRESCRIPTION_DEFAULTS = {
   maxSets: 3,
   effort: "near-failure",
   repsInReserve: 1,
-  restSeconds: 60,
+  restSeconds: 90,
   maxRestSeconds: 120,
   repRanges: {
     strength: { min: 10, max: 15 },
@@ -35,7 +36,7 @@ export const WORKOUT_PROGRAMS = {
     3: ["push-pike", "push-deep"],
     4: ["push-archer", "push-uneven"],
     5: ["push-pseudo-planche", "push-one-arm-negative"],
-    6: ["push-one-arm", "push-decline-one-arm"],
+    6: ["push-one-arm", "push-staggered"],
   },
   pull: {
     1: ["pull-dead-hang", "pull-scapular"],
@@ -65,13 +66,18 @@ export const WORKOUT_PROGRAMS = {
 
 for (const branchId of BRANCH_ORDER) {
   for (const [phaseNumber, movementIds] of Object.entries(
-    WORKOUT_PROGRAMS[branchId],
+    WORKOUT_PROGRAMS[branchId] ?? {},
   )) {
-    for (const movementId of movementIds) {
+    for (const movementId of asArray(movementIds)) {
       const entry = getMovement(movementId);
-      if (!entry || entry.branchId !== branchId || entry.phase !== Number(phaseNumber)) {
-        throw new Error(
-          `Invalid workout movement ${movementId} in ${branchId} phase ${phaseNumber}.`,
+      if (
+        !entry ||
+        entry.branchId !== branchId ||
+        entry.phase !== Number(phaseNumber)
+      ) {
+        reportDataIssue(
+          "workoutPrograms",
+          `Invalid workout movement "${movementId}" in ${branchId} phase ${phaseNumber}; skipping.`,
         );
       }
     }
@@ -79,6 +85,8 @@ for (const branchId of BRANCH_ORDER) {
 }
 
 export function getWorkoutForPhase(branchId, phaseNumber) {
-  const movementIds = WORKOUT_PROGRAMS[branchId]?.[phaseNumber] ?? [];
-  return movementIds.map((movementId) => getMovement(movementId).movement);
+  const movementIds = WORKOUT_PROGRAMS[branchId]?.[phaseNumber];
+  return asArray(movementIds)
+    .map((movementId) => getMovement(movementId)?.movement)
+    .filter(Boolean);
 }

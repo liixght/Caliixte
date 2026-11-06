@@ -11,6 +11,7 @@ import {
   getWorkoutForPhase,
   PRESCRIPTION_DEFAULTS,
 } from "@/data/workoutPrograms";
+import { asArray } from "@/lib/dataWarnings";
 import { MuscleGroupStrip } from "@/components/MuscleGroupStrip";
 import PosterBackground from "@/components/PosterBackground";
 
@@ -27,15 +28,15 @@ export default function BottomSheet({
   const [dragging, setDragging] = useState(false);
   const startY = useRef(0);
 
-  const exercises = getWorkoutForPhase(branch.id, phase.phase);
+  const exercises = getWorkoutForPhase(branch?.id, phase?.phase);
   const sheetHeight =
     snap === "full" ? "90dvh" : `min(${PARTIAL_HEIGHT}px, 75dvh)`;
   const sheetTopOffset =
     snap === "full" ? "10dvh" : "calc(100% - min(520px, 75dvh))";
   const footerHeight = "calc(5.75rem + env(safe-area-inset-bottom))";
   const footerClearance = `calc(${footerHeight} + 1.5rem)`;
-  const benchmark = phase.movements.find((movement) => movement.benchmark);
-  const requirement = getRequirement(branch.id, phase.phase);
+  const benchmark = asArray(phase?.movements).find((mv) => mv?.benchmark) ?? null;
+  const requirement = getRequirement(branch?.id, phase?.phase);
 
   function onPointerDown(event) {
     startY.current = event.clientY;
@@ -98,10 +99,10 @@ export default function BottomSheet({
           >
             <header className="flex items-start justify-between gap-4">
               <p className="min-w-0 flex-1 pr-2 text-xs font-semibold uppercase tracking-widest text-[#D4AF37]">
-                {branch.name} · Phase {phase.phase}
-                {phase.phase === 6
+                {branch?.name ?? "Workout"} · Phase {phase?.phase}
+                {phase?.phase === 6
                   ? " — The Skill"
-                  : ` — ${PHASE_LABELS[phase.phase]}`}
+                  : ` — ${PHASE_LABELS[phase?.phase] ?? "Training"}`}
               </p>
               <button
                 type="button"
@@ -124,10 +125,10 @@ export default function BottomSheet({
             </header>
 
             <h2 className="mt-4 text-2xl font-bold text-white">
-              {benchmark.name}
+              {benchmark?.name ?? "Phase overview"}
             </h2>
             <p className="mt-1 text-sm text-[#b8a060]">
-              {PHASE_DESCRIPTIONS[phase.phase]}
+              {PHASE_DESCRIPTIONS[phase?.phase]}
             </p>
 
             <section className="mt-4 rounded-xl border border-[#2a2000] bg-[#0d0900] p-4">
@@ -135,7 +136,9 @@ export default function BottomSheet({
                 Phase benchmark
               </p>
               <p className="mt-1 font-semibold text-white">
-                {benchmark.name} · {formatTarget(benchmark)}
+                {benchmark
+                  ? `${benchmark.name} · ${formatTarget(benchmark)}`
+                  : "No benchmark set for this phase yet."}
               </p>
               <p className="mt-2 text-xs text-[#8a7040]">
                 {requirement
@@ -162,7 +165,7 @@ export default function BottomSheet({
               <ol className="mt-3 space-y-2">
                 {exercises.map((movement, index) => (
                   <li
-                    key={movement.id}
+                    key={movement.id ?? index}
                     className="relative isolate flex gap-3 overflow-hidden rounded-xl border border-[#2a2000] bg-[#0d0900] p-3"
                   >
                     <PosterBackground media={movement.media} />

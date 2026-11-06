@@ -1,3 +1,5 @@
+import { asArray, reportDataIssue } from "@/lib/dataWarnings";
+
 // Hardcoded data — no database yet. Coach-reviewed (see docs/movements-draft.md history).
 //
 // Phase framework (locked): every branch has exactly 6 phases based on
@@ -146,6 +148,7 @@ export const BRANCHES = {
         phase: 6,
         movements: [
           m("push-one-arm", "One-arm push-up", "reps", 5, { ...B, ...S }),
+          m("push-staggered", "Staggered push-up", "reps", 8, { ...S}),
           m("push-decline-one-arm", "Decline one-arm push-up", "reps", 3, {
             ...S,
             cue: "Beyond the skill.",
@@ -419,18 +422,35 @@ export const BRANCHES = {
 // ---- Lookups -------------------------------------------------------------
 
 // movementId -> { branchId, phase, movement }
+// Data is the coach's source of truth, so this index must never throw: a bad
+// edit should degrade one lookup, not blank the whole app. Problems are logged
+// once and skipped.
 const MOVEMENT_INDEX = new Map();
 for (const branch of Object.values(BRANCHES)) {
-  for (const ph of branch.phases) {
-    const benchmarks = ph.movements.filter((mv) => mv.benchmark).length;
+  for (const ph of asArray(branch?.phases)) {
+    const movements = asArray(ph?.movements);
+    const benchmarks = movements.filter((mv) => mv?.benchmark).length;
     if (benchmarks !== 1) {
-      throw new Error(
-        `${branch.name} phase ${ph.phase} has ${benchmarks} benchmarks; exactly 1 required.`,
+      reportDataIssue(
+        "branches",
+        `${branch?.name ?? branch?.id ?? "Unknown branch"} phase ${ph?.phase} has ${benchmarks} benchmarks; expected 1.`,
       );
     }
-    for (const mv of ph.movements) {
-      if (MOVEMENT_INDEX.has(mv.id))
-        throw new Error(`Duplicate movement id: ${mv.id}`);
+    for (const mv of movements) {
+      if (!mv?.id) {
+        reportDataIssue(
+          "branches",
+          `Movement without an id in ${branch?.id ?? "unknown branch"} phase ${ph?.phase}.`,
+        );
+        continue;
+      }
+      if (MOVEMENT_INDEX.has(mv.id)) {
+        reportDataIssue(
+          "branches",
+          `Duplicate movement id "${mv.id}"; keeping the first.`,
+        );
+        continue;
+      }
       MOVEMENT_INDEX.set(mv.id, {
         branchId: branch.id,
         phase: ph.phase,
@@ -442,13 +462,13 @@ for (const branch of Object.values(BRANCHES)) {
 
 export function getPhase(branchId, phaseNumber) {
   return (
-    BRANCHES[branchId]?.phases.find((p) => p.phase === phaseNumber) ?? null
+    BRANCHES[branchId]?.phases?.find((p) => p?.phase === phaseNumber) ?? null
   );
 }
 
 export function getBenchmark(branchId, phaseNumber) {
   return (
-    getPhase(branchId, phaseNumber)?.movements.find((mv) => mv.benchmark) ??
+    getPhase(branchId, phaseNumber)?.movements?.find((mv) => mv?.benchmark) ??
     null
   );
 }
@@ -469,6 +489,8 @@ export function getRequirement(branchId, phaseNumber) {
 }
 
 export function formatTarget(movement) {
-  const unit = movement.mode === "hold" ? "s" : " reps";
+  if (!movement || movement.target == null) return "target not set";
+  const unit =
+    movement.mode === "hold" ? "s" : movement.target === 1 ? " rep" : " reps";
   return `${movement.target}${unit}${movement.perSide ? " / side" : ""}`;
 }

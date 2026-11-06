@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useHydrated, useSessionStore } from "@/store/useSessionStore";
 import { useSessionExitGuard } from "@/components/SessionExitGuard";
 import { FITNESS_ACTIVITIES, FITNESS_WORKOUTS } from "@/data/fitness";
+import { asArray } from "@/lib/dataWarnings";
 import PosterBackground from "@/components/PosterBackground";
 import VideoPanel from "@/components/VideoPanel";
 
@@ -40,35 +41,35 @@ function activityName(activityType) {
   if (activityType === "run") return "Run";
   if (activityType === "jog") return "Jog";
   return (
-    FITNESS_ACTIVITIES.find((activity) => activity.id === activityType)?.name ??
+    asArray(FITNESS_ACTIVITIES).find((activity) => activity?.id === activityType)?.name ??
     "Fitness"
   );
 }
 
 function workoutForSession(session) {
   if (!session?.workoutId) return null;
-  return FITNESS_WORKOUTS[session.activityType]?.find(
-    (workout) => workout.id === session.workoutId,
+  return asArray(FITNESS_WORKOUTS[session.activityType]).find(
+    (workout) => workout?.id === session.workoutId,
   );
 }
 
 function workoutTimeline(workout) {
   const { workSeconds, restSeconds, rounds = 1 } = workout?.format ?? {};
-  if (!workSeconds || !workout.exercises.length) return [];
+  const exercises = asArray(workout?.exercises);
+  if (!workSeconds || exercises.length === 0) return [];
 
   const safeRounds = Math.max(1, Math.floor(rounds));
-  const totalMovements = workout.exercises.length * safeRounds;
+  const totalMovements = exercises.length * safeRounds;
   const timeline = [];
 
   for (let round = 0; round < safeRounds; round += 1) {
     for (
       let exerciseIndex = 0;
-      exerciseIndex < workout.exercises.length;
+      exerciseIndex < exercises.length;
       exerciseIndex += 1
     ) {
-      const movementNumber =
-        round * workout.exercises.length + exerciseIndex + 1;
-      const exercise = workout.exercises[exerciseIndex];
+      const movementNumber = round * exercises.length + exerciseIndex + 1;
+      const exercise = exercises[exerciseIndex];
       timeline.push({
         type: "work",
         durationSeconds: workSeconds,
@@ -83,13 +84,13 @@ function workoutTimeline(workout) {
       if (restSeconds && movementNumber < totalMovements) {
         const nextMovementNumber = movementNumber + 1;
         const nextRound =
-          Math.floor((nextMovementNumber - 1) / workout.exercises.length) + 1;
+          Math.floor((nextMovementNumber - 1) / exercises.length) + 1;
         const nextExerciseIndex =
-          (nextMovementNumber - 1) % workout.exercises.length;
+          (nextMovementNumber - 1) % exercises.length;
         timeline.push({
           type: "rest",
           durationSeconds: restSeconds,
-          exercise: workout.exercises[nextExerciseIndex],
+          exercise: exercises[nextExerciseIndex],
           exerciseIndex: nextExerciseIndex,
           movementNumber: nextMovementNumber,
           totalMovements,
@@ -118,13 +119,15 @@ function intervalAt(timeline, elapsedSeconds) {
 }
 
 function EquipmentList({ items }) {
+  const equipment = asArray(items);
+  if (equipment.length === 0) return null;
   return (
     <div className="mt-3">
       <p className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
         Equipment required
       </p>
       <ul className="mt-2 flex flex-wrap gap-2">
-        {items.map((item) => (
+        {equipment.map((item) => (
           <li
             key={item}
             className="rounded-full border border-[#3d3000] bg-[#1a1400] px-3 py-1.5 text-xs text-[#b8a060]"
@@ -156,17 +159,18 @@ export default function FitnessPage() {
   const isSessionPaused = activeRun?.segmentStartedAt === null;
   const segmentStartedAt = activeRun?.segmentStartedAt;
   const activeWorkout = workoutForSession(activeRun);
-  const selectedActivity = FITNESS_ACTIVITIES.find(
-    (activity) => activity.id === selectedActivityId,
+  const selectedActivity = asArray(FITNESS_ACTIVITIES).find(
+    (activity) => activity?.id === selectedActivityId,
   );
   const activeRunnerOpen =
     Boolean(activeRun) && selectedActivityId === activeRun.activityType;
-  const preparingActivity = FITNESS_ACTIVITIES.find(
-    (activity) => activity.id === preparingWorkout?.activityId,
+  const preparingActivity = asArray(FITNESS_ACTIVITIES).find(
+    (activity) => activity?.id === preparingWorkout?.activityId,
   );
-  const preparingWorkoutConfig = FITNESS_WORKOUTS[
-    preparingWorkout?.activityId
-  ]?.find((workout) => workout.id === preparingWorkout?.workoutId);
+  const preparingWorkoutConfig = asArray(
+    FITNESS_WORKOUTS[preparingWorkout?.activityId],
+  ).find((workout) => workout?.id === preparingWorkout?.workoutId);
+  const featuredActivity = asArray(FITNESS_ACTIVITIES)[0];
 
   useEffect(() => {
     if (!activeRunId) return undefined;
@@ -270,7 +274,8 @@ export default function FitnessPage() {
     preparingWorkoutConfig &&
     !activeRun
   ) {
-    const firstExercise = preparingWorkoutConfig.exercises[0];
+    const exercises = asArray(preparingWorkoutConfig.exercises);
+    const firstExercise = exercises[0];
 
     return (
       <main className="mx-auto min-h-dvh max-w-lg px-5 pb-32 pt-6">
@@ -322,8 +327,7 @@ export default function FitnessPage() {
             {firstExercise && (
               <section className="mt-5 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4">
                 <p className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
-                  First movement · 1 of{" "}
-                  {preparingWorkoutConfig.exercises.length}
+                  First movement · 1 of {exercises.length}
                 </p>
                 <h2 className="mt-2 text-lg font-semibold text-white">
                   {firstExercise.name}
@@ -367,8 +371,8 @@ export default function FitnessPage() {
 
   if (activeRunnerOpen) {
     const isRunOrJog = activeRunType === "run" || activeRunType === "jog";
-    const fitnessActivity = FITNESS_ACTIVITIES.find(
-      (activity) => activity.id === activeRunType,
+    const fitnessActivity = asArray(FITNESS_ACTIVITIES).find(
+      (activity) => activity?.id === activeRunType,
     );
 
     return (
@@ -517,24 +521,24 @@ export default function FitnessPage() {
                 <h2 className="mt-1 text-xl font-semibold text-white">
                   {currentInterval?.type === "rest"
                     ? "Take a short recovery"
-                    : currentInterval?.exercise.name}
+                    : (currentInterval?.exercise?.name ?? "Movement")}
                 </h2>
                 {currentInterval?.type === "rest" ? (
                   <p className="mt-2 text-sm leading-relaxed text-[#bfdbfe]">
                     Rest at an easy pace. Next up:{" "}
-                    {currentInterval?.exercise.name}.
+                    {currentInterval?.exercise?.name ?? "the next movement"}.
                   </p>
                 ) : (
                   <>
                     <p className="mt-2 text-xs font-semibold text-[#D4AF37]">
-                      {currentInterval?.exercise.target}
+                      {currentInterval?.exercise?.target}
                     </p>
                     <p className="mt-2 text-sm leading-relaxed text-[#b8a060]">
-                      {currentInterval?.exercise.cue}
+                      {currentInterval?.exercise?.cue}
                     </p>
                     <VideoPanel
-                      title={currentInterval?.exercise.name}
-                      media={currentInterval?.exercise.media}
+                      title={currentInterval?.exercise?.name}
+                      media={currentInterval?.exercise?.media}
                     />
                   </>
                 )}
@@ -573,7 +577,7 @@ export default function FitnessPage() {
   }
 
   if (selectedActivity && !activeRun) {
-    const workouts = FITNESS_WORKOUTS[selectedActivity.id] ?? [];
+    const workouts = asArray(FITNESS_WORKOUTS[selectedActivity.id]);
 
     return (
       <main className="mx-auto min-h-dvh max-w-lg px-5 pb-32 pt-6">
@@ -723,18 +727,18 @@ export default function FitnessPage() {
         </h2>
         <article className="relative isolate overflow-hidden rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4">
           <PosterBackground
-            media={FITNESS_ACTIVITIES[0].media}
+            media={featuredActivity?.media}
             variant="featured"
           />
           <div className="relative z-10">
             <p className="text-xs font-semibold uppercase tracking-widest text-[#D4AF37]">
-              {FITNESS_ACTIVITIES[0].eyebrow}
+              {featuredActivity?.eyebrow}
             </p>
             <h2 className="mt-1 text-xl font-semibold text-white">
-              {FITNESS_ACTIVITIES[0].name}
+              {featuredActivity?.name}
             </h2>
             <p className="mt-1 text-sm text-white/80">
-              {FITNESS_ACTIVITIES[0].description}
+              {featuredActivity?.description}
             </p>
             <div className="mt-4 grid grid-cols-2 gap-2">
               {["run", "jog"].map((activityType) => (
@@ -752,34 +756,37 @@ export default function FitnessPage() {
           </div>
         </article>
 
-        {FITNESS_ACTIVITIES.slice(1).map((activity) => (
-          <button
-            key={activity.id}
-            type="button"
-            onClick={() => setSelectedActivityId(activity.id)}
-            disabled={!hydrated || Boolean(activeRun)}
-            aria-label={`Open ${activity.name} exercise library`}
-            className="relative isolate w-full overflow-hidden rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4 text-left transition-colors active:bg-[#1a1400] disabled:opacity-50"
-          >
-            <PosterBackground media={activity.media} variant="featured" />
-            <span className="relative z-10 flex items-end justify-between gap-3">
-              <span>
-                <span className="block text-xs font-semibold uppercase tracking-widest text-[#D4AF37]">
-                  {activity.eyebrow}
+        {asArray(FITNESS_ACTIVITIES)
+          .slice(1)
+          .filter(Boolean)
+          .map((activity, activityIndex) => (
+            <button
+              key={activity?.id ?? `activity-${activityIndex}`}
+              type="button"
+              onClick={() => setSelectedActivityId(activity?.id)}
+              disabled={!hydrated || Boolean(activeRun)}
+              aria-label={`Open ${activity?.name ?? "activity"} exercise library`}
+              className="relative isolate w-full overflow-hidden rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4 text-left transition-colors active:bg-[#1a1400] disabled:opacity-50"
+            >
+              <PosterBackground media={activity?.media} variant="featured" />
+              <span className="relative z-10 flex items-end justify-between gap-3">
+                <span>
+                  <span className="block text-xs font-semibold uppercase tracking-widest text-[#D4AF37]">
+                    {activity?.eyebrow}
+                  </span>
+                  <span className="mt-1 block text-xl font-semibold text-white">
+                    {activity?.name}
+                  </span>
+                  <span className="mt-1 block text-sm text-white/90">
+                    {activity?.description}
+                  </span>
                 </span>
-                <span className="mt-1 block text-xl font-semibold text-white">
-                  {activity.name}
-                </span>
-                <span className="mt-1 block text-sm text-white/90">
-                  {activity.description}
+                <span className="shrink-0 rounded-lg border border-white/25 bg-black/30 px-3 py-2 text-xs font-semibold text-white">
+                  Open
                 </span>
               </span>
-              <span className="shrink-0 rounded-lg border border-white/25 bg-black/30 px-3 py-2 text-xs font-semibold text-white">
-                Open
-              </span>
-            </span>
-          </button>
-        ))}
+            </button>
+          ))}
       </section>
 
       {!hydrated ? (

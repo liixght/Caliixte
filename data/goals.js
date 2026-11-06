@@ -3,6 +3,8 @@
 // points for the coach to edit. The `casual` flag marks goals that will later
 // default to the non-Skills-chasing display mode.
 
+import { asArray } from "@/lib/dataWarnings";
+
 export const GOAL_PRESETS = [
   { id: "first-pullup", label: "My first pull-up", casual: false },
   { id: "muscle-up", label: "Muscle-up", casual: false },
@@ -16,7 +18,7 @@ export const GOAL_PRESETS = [
 
 export function getGoalLabel(goal) {
   if (!goal) return null;
-  if (goal.text) return goal.text;
-  const preset = GOAL_PRESETS.find((g) => g.id === goal.presetId);
-  return preset?.label ?? null;
+  if (typeof goal.text === "string" && goal.text.trim()) return goal.text;
+  const preset = asArray(GOAL_PRESETS).find((g) => g?.id === goal.presetId);
+  return typeof preset?.label === "string" ? preset.label : null;
 }

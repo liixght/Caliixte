@@ -16,6 +16,7 @@
 import Body from "@mjcdev/react-body-highlighter";
 import { BRAND_COLOR_GOLD, BRAND_COLOR_LIGHT_ACCENT } from "@/config";
 import { BRANCH_HEATMAP_PARTS, NEUTRAL_BODY_PARTS } from "@/data/muscles";
+import { asArray } from "@/lib/dataWarnings";
 import { useAthleteStore } from "@/store/useAthleteStore";
 
 // The library colors a part as colors[intensity - 1]. Recency tiers are
@@ -34,10 +35,13 @@ const PALETTES = {
 };
 
 function toModelData(tiers) {
-  const data = NEUTRAL_BODY_PARTS.map((slug) => ({ slug, intensity: 1 }));
-  for (const [branchId, parts] of Object.entries(BRANCH_HEATMAP_PARTS)) {
-    const intensity = TIER_INTENSITY[tiers[branchId]] ?? 1;
-    for (const slug of parts) data.push({ slug, intensity });
+  const data = asArray(NEUTRAL_BODY_PARTS).map((slug) => ({
+    slug,
+    intensity: 1,
+  }));
+  for (const [branchId, parts] of Object.entries(BRANCH_HEATMAP_PARTS ?? {})) {
+    const intensity = TIER_INTENSITY[tiers?.[branchId]] ?? 1;
+    for (const slug of asArray(parts)) data.push({ slug, intensity });
   }
   return data;
 }

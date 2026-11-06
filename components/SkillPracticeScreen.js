@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import VideoPanel from "@/components/VideoPanel";
 import { MuscleGroupStrip } from "@/components/MuscleGroupStrip";
 import { useSessionExitGuard } from "@/components/SessionExitGuard";
+import { asArray } from "@/lib/dataWarnings";
 
 function formatClock(seconds) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -94,24 +95,26 @@ export default function SkillPracticeScreen({ path, step, onClose, onLog }) {
           <MuscleGroupStrip muscles={step.muscles} className="mt-4" />
         </section>
 
-        <section className="mt-4 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-5">
-          <p className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
-            Make it easier
-          </p>
-          <ul className="mt-3 space-y-2">
-            {step.regressions.map((regression) => (
-              <li
-                key={regression}
-                className="flex gap-2 text-sm leading-relaxed text-[#b8a060]"
-              >
-                <span className="text-[#D4AF37]" aria-hidden="true">
-                  ·
-                </span>
-                {regression}
-              </li>
-            ))}
-          </ul>
-        </section>
+        {asArray(step?.regressions).length > 0 && (
+          <section className="mt-4 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-5">
+            <p className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
+              Make it easier
+            </p>
+            <ul className="mt-3 space-y-2">
+              {asArray(step.regressions).map((regression) => (
+                <li
+                  key={regression}
+                  className="flex gap-2 text-sm leading-relaxed text-[#b8a060]"
+                >
+                  <span className="text-[#D4AF37]" aria-hidden="true">
+                    ·
+                  </span>
+                  {regression}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <form
           onSubmit={submitPractice}

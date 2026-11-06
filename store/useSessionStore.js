@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { getBenchmark, getMovement } from "@/data/branches";
+import { asArray } from "@/lib/dataWarnings";
 
 // Logged sets, held locally. There is NO database yet — `persist` mirrors the
 // store into localStorage. This is deliberately the local-first layer: when
@@ -82,7 +83,7 @@ export const useSessionStore = create(
                 completedAt: new Date(now).toISOString(),
                 durationSeconds: Math.max(1, Math.floor(elapsedMs / 1000)),
               },
-              ...state.runs,
+              ...asArray(state.runs),
             ],
             activeRun: null,
           };
@@ -111,7 +112,7 @@ export const useSessionStore = create(
       }) =>
         set((state) => ({
           sets: [
-            ...state.sets,
+            ...asArray(state.sets),
             {
               id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
               workoutId: workoutId ?? null,
@@ -129,7 +130,7 @@ export const useSessionStore = create(
       completeWorkout: ({ id, branchId, phase, setCount, notes }) =>
         set((state) => ({
           workouts: [
-            ...state.workouts.filter((workout) => workout.id !== id),
+            ...asArray(state.workouts).filter((workout) => workout.id !== id),
             {
               id,
               branchId,
@@ -144,7 +145,7 @@ export const useSessionStore = create(
       logSkillSet: ({ pathId, stepId, reps, holdSeconds, note }) =>
         set((state) => ({
           skillSets: [
-            ...state.skillSets,
+            ...asArray(state.skillSets),
             {
               id: `skill-set-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
               pathId,
@@ -160,12 +161,14 @@ export const useSessionStore = create(
       setSkillStepAchieved: (stepId, achieved) =>
         set((state) => ({
           completedSkillSteps: achieved
-            ? [...new Set([...state.completedSkillSteps, stepId])]
-            : state.completedSkillSteps.filter((id) => id !== stepId),
+            ? [...new Set([...asArray(state.completedSkillSteps), stepId])]
+            : asArray(state.completedSkillSteps).filter((id) => id !== stepId),
         })),
 
       removeSet: (id) =>
-        set((state) => ({ sets: state.sets.filter((s) => s.id !== id) })),
+        set((state) => ({
+          sets: asArray(state.sets).filter((s) => s?.id !== id),
+        })),
     }),
     {
       name: "session-log-v1",
@@ -207,9 +210,11 @@ export const useSessionStore = create(
 // Call with a stable `sets` array and wrap in useMemo — see BottomSheet.
 export function selectSetsFor(movementId) {
   return (state) =>
-    state.sets
+    asArray(state.sets)
       .filter((s) => s.movementId === movementId)
-      .sort((a, b) => b.loggedAt.localeCompare(a.loggedAt));
+      .sort((a, b) =>
+        String(b?.loggedAt ?? "").localeCompare(String(a?.loggedAt ?? "")),
+      );
 }
 
 // The persisted store hydrates on the client after first paint. Components

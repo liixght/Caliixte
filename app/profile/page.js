@@ -18,6 +18,7 @@ import BodyHeatmap from "@/components/BodyHeatmap";
 import BrandMark from "@/components/BrandMark";
 import TrainingSplitEditor from "@/components/TrainingSplitEditor";
 import { cloneTrainingSplit, WEEK_DAYS } from "@/data/trainingSplit";
+import { NAME_MAX_LENGTH } from "@/lib/moderation";
 import { useSessionStore, useHydrated } from "@/store/useSessionStore";
 import { useAthleteStore } from "@/store/useAthleteStore";
 import { useSessionExitGuard } from "@/components/SessionExitGuard";
@@ -59,6 +60,7 @@ export default function ProfileScreen() {
   const [showResetDialog, setShowResetDialog] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(athleteName);
+  const [nameError, setNameError] = useState("");
 
   const hydrated = useHydrated();
   const allSets = useSessionStore((s) => s.sets);
@@ -316,48 +318,74 @@ export default function ProfileScreen() {
         <div className="min-w-0 flex-1">
           {editingName ? (
             <form
-              className="flex items-center gap-2"
+              className="min-w-0"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (!nameDraft.trim()) return;
-                setAthleteName(nameDraft);
+                const result = setAthleteName(nameDraft);
+                if (!result.ok) {
+                  setNameError(result.message);
+                  return;
+                }
+                setNameError("");
                 setEditingName(false);
               }}
             >
-              <label className="sr-only" htmlFor="athlete-name">
-                Your name
-              </label>
-              <input
-                id="athlete-name"
-                autoFocus
-                maxLength={60}
-                value={nameDraft}
-                onChange={(event) => setNameDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") {
+              <div className="flex items-center gap-2">
+                <label className="sr-only" htmlFor="athlete-name">
+                  Your name
+                </label>
+                <input
+                  id="athlete-name"
+                  autoFocus
+                  maxLength={NAME_MAX_LENGTH}
+                  value={nameDraft}
+                  aria-invalid={Boolean(nameError)}
+                  aria-describedby={nameError ? "profile-name-error" : undefined}
+                  onChange={(event) => {
+                    setNameDraft(event.target.value);
+                    if (nameError) setNameError("");
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      setNameDraft(athleteName);
+                      setNameError("");
+                      setEditingName(false);
+                    }
+                  }}
+                  className={`min-w-0 flex-1 rounded-lg border bg-[#1a1400] px-2 py-1.5 text-base text-white focus:outline-none ${
+                    nameError
+                      ? "border-rose-500/70 focus:border-rose-400"
+                      : "border-[#3d3000] focus:border-[#D4AF37]"
+                  }`}
+                />
+                <button
+                  type="submit"
+                  disabled={!nameDraft.trim()}
+                  className="rounded-lg bg-[#D4AF37] px-3 py-2 text-xs font-semibold text-black disabled:opacity-40"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     setNameDraft(athleteName);
+                    setNameError("");
                     setEditingName(false);
-                  }
-                }}
-                className="min-w-0 flex-1 rounded-lg border border-[#3d3000] bg-[#1a1400] px-2 py-1.5 text-base text-white focus:border-[#D4AF37] focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={!nameDraft.trim()}
-                className="rounded-lg bg-[#D4AF37] px-3 py-2 text-xs font-semibold text-black disabled:opacity-40"
-              >
-                Save
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setNameDraft(athleteName);
-                  setEditingName(false);
-                }}
-                className="rounded-lg px-2 py-2 text-xs font-semibold text-[#b8a060]"
-              >
-                Cancel
-              </button>
+                  }}
+                  className="rounded-lg px-2 py-2 text-xs font-semibold text-[#b8a060]"
+                >
+                  Cancel
+                </button>
+              </div>
+              {nameError && (
+                <p
+                  id="profile-name-error"
+                  role="alert"
+                  className="mt-2 rounded-lg border border-rose-700/50 bg-rose-950/30 px-3 py-2 text-xs text-rose-200"
+                >
+                  {nameError}
+                </p>
+              )}
             </form>
           ) : (
             <div className="flex items-center gap-2">
@@ -517,11 +545,11 @@ export default function ProfileScreen() {
               >
                 <div className="min-w-0">
                   <p className="font-semibold text-white">
-                    {BRANCHES[id].name}
+                    {BRANCHES[id]?.name ?? id}
                   </p>
                   <p className="truncate text-xs text-[#8a7040]">
                     {active
-                      ? `Phase ${phase} — ${PHASE_LABELS[phase]} · ${benchmark.name}`
+                      ? `Phase ${phase} — ${PHASE_LABELS[phase] ?? "Training"} · ${benchmark?.name ?? "Benchmark not set"}`
                       : "Not started"}
                   </p>
                 </div>

@@ -8,9 +8,11 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { APP_NAME, APP_TAGLINE } from "@/config";
 import { GOAL_PRESETS } from "@/data/goals";
+import { asArray } from "@/lib/dataWarnings";
 import TrainingSplitEditor from "@/components/TrainingSplitEditor";
 import BrandMark from "@/components/BrandMark";
 import { cloneTrainingSplit } from "@/data/trainingSplit";
+import { NAME_MAX_LENGTH } from "@/lib/moderation";
 import { useAthleteStore } from "@/store/useAthleteStore";
 
 const STEPS = ["pitch", "name", "journey", "body", "goal", "split", "install"];
@@ -26,6 +28,7 @@ export default function OnboardingPage() {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [nameInput, setNameInput] = useState("");
+  const [nameError, setNameError] = useState("");
   const [presetId, setPresetId] = useState(null);
   const [goalText, setGoalText] = useState("");
   const [deviceType, setDeviceType] = useState("other");
@@ -60,8 +63,12 @@ export default function OnboardingPage() {
 
   function submitName(e) {
     e.preventDefault();
-    if (!nameInput.trim()) return;
-    setName(nameInput);
+    const result = setName(nameInput);
+    if (!result.ok) {
+      setNameError(result.message);
+      return;
+    }
+    setNameError("");
     next();
   }
 
@@ -144,10 +151,27 @@ export default function OnboardingPage() {
               type="text"
               autoComplete="given-name"
               placeholder="Your name"
+              maxLength={NAME_MAX_LENGTH}
               value={nameInput}
-              onChange={(e) => setNameInput(e.target.value)}
-              className={`${inputClass} mt-8`}
+              aria-invalid={Boolean(nameError)}
+              aria-describedby={nameError ? "name-error" : undefined}
+              onChange={(e) => {
+                setNameInput(e.target.value);
+                if (nameError) setNameError("");
+              }}
+              className={`${inputClass} mt-8 ${
+                nameError ? "border-rose-500/70 focus:border-rose-400" : ""
+              }`}
             />
+            {nameError && (
+              <p
+                id="name-error"
+                role="alert"
+                className="mt-2 rounded-xl border border-rose-700/50 bg-rose-950/30 px-3 py-2 text-sm text-rose-200"
+              >
+                {nameError}
+              </p>
+            )}
             <button
               type="submit"
               disabled={!nameInput.trim()}
@@ -224,13 +248,13 @@ export default function OnboardingPage() {
             </p>
 
             <div className="mt-6 grid grid-cols-2 gap-2">
-              {GOAL_PRESETS.map((g) => {
-                const active = presetId === g.id;
+              {asArray(GOAL_PRESETS).map((g, index) => {
+                const active = presetId === g?.id;
                 return (
                   <button
-                    key={g.id}
+                    key={g?.id ?? `goal-${index}`}
                     type="button"
-                    onClick={() => setPresetId(active ? null : g.id)}
+                    onClick={() => setPresetId(active ? null : g?.id)}
                     aria-pressed={active}
                     className={`rounded-xl border px-3 py-3 text-left text-sm font-medium transition-colors ${
                       active
@@ -238,7 +262,7 @@ export default function OnboardingPage() {
                         : "border-[#2a2000] bg-[#0d0900] text-[#b8a060]"
                     }`}
                   >
-                    {g.label}
+                    {g?.label}
                   </button>
                 );
               })}

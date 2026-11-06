@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BRANCHES, formatTarget } from "@/data/branches";
+import { BRANCHES } from "@/data/branches";
 import {
   getWorkoutForPhase,
   PRESCRIPTION_DEFAULTS,
@@ -80,12 +80,22 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
   const isHold = movement?.mode === "hold";
   const repRange =
     branchId === "core"
-      ? PRESCRIPTION_DEFAULTS.repRanges.core
-      : PRESCRIPTION_DEFAULTS.repRanges.strength;
-  const beginnerRepTarget = repRange.min;
-  const beginnerRepLabel = `${beginnerRepTarget} reps${movement?.perSide ? " per side" : ""}`;
-  const beginnerHoldTarget = PRESCRIPTION_DEFAULTS.holdSeconds.min;
-  const holdGoalReached = holdElapsedSeconds >= beginnerHoldTarget;
+      ? (PRESCRIPTION_DEFAULTS.repRanges?.core ?? PRESCRIPTION_DEFAULTS.repRanges?.strength)
+      : PRESCRIPTION_DEFAULTS.repRanges?.strength;
+  // The catalog defines a proficiency target for every movement. Prescribe that
+  // instead of a flat default, which contradicted the target shown beside it.
+  const repTarget = movement?.target ?? repRange?.min ?? 8;
+  const repTargetLabel = `${repTarget} ${repTarget === 1 ? "rep" : "reps"}${
+    movement?.perSide ? " per side" : ""
+  }`;
+  const holdTarget =
+    isHold && movement?.target != null
+      ? movement.target
+      : PRESCRIPTION_DEFAULTS.holdSeconds.min;
+  const holdTargetLabel = `${holdTarget} sec${
+    movement?.perSide ? " per side" : ""
+  }`;
+  const holdGoalReached = holdElapsedSeconds >= holdTarget;
   const prescribedSets = PRESCRIPTION_DEFAULTS.sets;
 
   function startRest(action = null) {
@@ -121,11 +131,11 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
   }
 
   function logDefaultRepSet() {
-    completeSet({ reps: beginnerRepTarget, holdSeconds: null });
+    completeSet({ reps: repTarget, holdSeconds: null });
   }
 
   function beginRepAdjustment() {
-    setAdjustedReps(String(beginnerRepTarget));
+    setAdjustedReps(String(repTarget));
     setIsAdjustingReps(true);
   }
 
@@ -196,7 +206,7 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
             Workout complete
           </p>
           <h1 className="mt-3 text-3xl font-bold text-white">
-            {branch.name} · Phase {phaseNumber}
+            {branch?.name ?? branchId} · Phase {phaseNumber}
           </h1>
           <p className="mt-3 text-[#8a7040]">
             {setsLogged} {setsLogged === 1 ? "set" : "sets"} logged across{" "}
@@ -226,7 +236,31 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
     );
   }
 
-  if (!movement) return null;
+  if (!movement) {
+    return (
+      <div className="fixed inset-0 z-60 overflow-y-auto bg-[#050400] px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-6">
+        <main className="mx-auto flex min-h-[85dvh] max-w-lg flex-col justify-center text-center">
+          <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#D4AF37]">
+            Workout unavailable
+          </p>
+          <h1 className="mt-3 text-2xl font-bold text-white">
+            No movements configured
+          </h1>
+          <p className="mt-3 text-sm leading-relaxed text-[#8a7040]">
+            This phase doesn&apos;t have a programmed workout yet. Your coach can
+            add movements in the workout program data.
+          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            className="mt-6 w-full rounded-xl bg-[#D4AF37] py-3.5 font-semibold text-black"
+          >
+            Back to phases
+          </button>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-60 overflow-y-auto bg-[#050400] px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-6">
@@ -234,7 +268,7 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
         <header className="flex items-center justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#D4AF37]">
-              {branch.name} workout
+              {branch?.name ?? branchId} workout
             </p>
             <p className="mt-1 text-xs text-[#8a7040]">
               Phase {phaseNumber} · Exercise {exerciseIndex + 1} of{" "}
@@ -255,7 +289,7 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
           <div
             className="h-full rounded-full bg-[#D4AF37] transition-all"
             style={{
-              width: `${((exerciseIndex + 1) / exercises.length) * 100}%`,
+              width: `${exercises.length ? ((exerciseIndex + 1) / exercises.length) * 100 : 0}%`,
             }}
           />
         </div>
@@ -284,9 +318,15 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
                 Sets
               </p>
               <p className="mt-1 text-lg font-bold text-white">
-                {prescribedSets} ·{" "}
+                {prescribedSets} sets
+              </p>
+              <p className="mt-0.5 text-xs leading-snug text-[#b8a060]">
                 {PRESCRIPTION_DEFAULTS.effort === "near-failure"
-                  ? `near failure · ${PRESCRIPTION_DEFAULTS.repsInReserve} RIR`
+                  ? `near failure · ${PRESCRIPTION_DEFAULTS.repsInReserve} ${
+                      PRESCRIPTION_DEFAULTS.repsInReserve === 1
+                        ? "rep"
+                        : "reps"
+                    } in reserve (RIR)`
                   : "to technical failure"}
               </p>
             </div>
@@ -302,11 +342,8 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
 
           <p className="mt-3 text-xs text-[#8a7040]">
             {isHold
-              ? `Beginner starting goal: ${beginnerHoldTarget} seconds. The timer keeps counting until you stop the set.`
-              : `Beginner target: ${beginnerRepLabel}. Complete the set, or adjust the logged count if you did more or less.`}
-            {movement.target != null && (
-              <> Phase proficiency target: {formatTarget(movement)}.</>
-            )}
+              ? `Hold ${holdTargetLabel}. The timer keeps counting until you stop the set.`
+              : "Do the set, then log it — adjust the count if you did more or less."}
           </p>
         </section>
 
@@ -374,15 +411,16 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
           >
             <p className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
               Set {setNumber} of {prescribedSets} · Hold
+              {movement.perSide && " · per side"}
             </p>
             {holdStartedAt === null ? (
               <>
                 <div className="rounded-xl border border-[#2a2000] bg-[#0a0700] px-4 py-5">
                   <p className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
-                    Beginner starting goal
+                    Hold target
                   </p>
                   <p className="mt-2 text-3xl font-bold text-white">
-                    {beginnerHoldTarget} sec
+                    {holdTargetLabel}
                   </p>
                 </div>
                 <button
@@ -440,10 +478,10 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
             </p>
             <div className="rounded-xl border border-[#2a2000] bg-[#0a0700] px-4 py-5">
               <p className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
-                Beginner target
+                Set target
               </p>
               <p className="mt-2 text-3xl font-bold text-white">
-                {beginnerRepLabel}
+                {repTargetLabel}
               </p>
             </div>
             {isAdjustingReps ? (
@@ -471,7 +509,9 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
                   }
                   className="w-full rounded-xl bg-[#D4AF37] py-3.5 font-semibold text-black disabled:bg-[#1a1400] disabled:text-[#5a4a20]"
                 >
-                  Log {adjustedReps || "actual"} reps
+                  {adjustedReps
+                    ? `Log ${adjustedReps} ${Number(adjustedReps) === 1 ? "rep" : "reps"}`
+                    : "Log actual reps"}
                 </button>
                 <button
                   type="button"
@@ -488,7 +528,7 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
                   onClick={logDefaultRepSet}
                   className="w-full rounded-xl bg-[#D4AF37] py-3.5 font-semibold text-black"
                 >
-                  Complete set · log {beginnerRepLabel}
+                  Log set · {repTargetLabel}
                 </button>
                 <button
                   type="button"
