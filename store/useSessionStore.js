@@ -5,6 +5,15 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { getBenchmark, getMovement } from "@/data/branches";
 import { asArray } from "@/lib/dataWarnings";
+import { createId } from "@/lib/id";
+
+function normalizeActiveRun(run) {
+  if (!run || typeof run !== "object") return null;
+  if (run.segmentStartedAt == null) return run;
+  const elapsedMs =
+    (run.elapsedMs || 0) + Math.max(0, Date.now() - run.segmentStartedAt);
+  return { ...run, elapsedMs, segmentStartedAt: null };
+}
 
 // Logged sets, held locally. There is NO database yet — `persist` mirrors the
 // store into localStorage. This is deliberately the local-first layer: when
@@ -32,7 +41,7 @@ export const useSessionStore = create(
           const now = Date.now();
           return {
             activeRun: {
-              id: `run-${now}-${Math.random().toString(36).slice(2, 8)}`,
+              id: createId("run"),
               activityType,
               workoutId,
               startedAt: new Date(now).toISOString(),
@@ -114,7 +123,7 @@ export const useSessionStore = create(
           sets: [
             ...asArray(state.sets),
             {
-              id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+              id: createId("set"),
               workoutId: workoutId ?? null,
               movementId,
               branchId,
@@ -147,7 +156,7 @@ export const useSessionStore = create(
           skillSets: [
             ...asArray(state.skillSets),
             {
-              id: `skill-set-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+              id: createId("skill-set"),
               pathId,
               stepId,
               reps: reps ?? null,
@@ -172,7 +181,7 @@ export const useSessionStore = create(
     }),
     {
       name: "session-log-v1",
-      version: 6,
+      version: 7,
       // v1: sets keyed only by branchId + phase number (no movementId).
       // v2: one movement per phase; some of those ids no longer exist.
       // v3: phases contain many movements. Any set whose movementId is unknown
@@ -180,6 +189,7 @@ export const useSessionStore = create(
       // v4: add completed guided workout records and set-to-workout links.
       // v5: add skill-step practice sets and saved skill achievements.
       // v6: add run history and resumable active run state.
+      // v7: normalize transient run timing so active runs resume paused safely.
       migrate: (persisted, version) => {
         if (version < 3) {
           persisted.sets = (persisted.sets ?? []).map((s) => {
@@ -200,8 +210,21 @@ export const useSessionStore = create(
           persisted.runs = persisted.runs ?? [];
           persisted.activeRun = persisted.activeRun ?? null;
         }
+        if (version < 7) {
+          persisted.activeRun = normalizeActiveRun(persisted.activeRun);
+        } else if (persisted?.activeRun?.segmentStartedAt != null) {
+          persisted.activeRun = normalizeActiveRun(persisted.activeRun);
+        }
         return persisted;
       },
+      partialize: (state) => ({
+        sets: state.sets,
+        workouts: state.workouts,
+        skillSets: state.skillSets,
+        completedSkillSteps: state.completedSkillSteps,
+        runs: state.runs,
+        activeRun: state.activeRun ? normalizeActiveRun(state.activeRun) : null,
+      }),
     },
   ),
 );

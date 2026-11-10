@@ -1,7 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BRANCHES } from "@/data/branches";
+import { createId } from "@/lib/id";
+import {
+  playActionSound,
+  playCelebrationSound,
+  playRestCompleteSound,
+} from "@/lib/sounds";
 import {
   getWorkoutForPhase,
   PRESCRIPTION_DEFAULTS,
@@ -26,9 +32,7 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
   const logSet = useSessionStore((state) => state.logSet);
   const completeWorkout = useSessionStore((state) => state.completeWorkout);
 
-  const [workoutId] = useState(
-    () => `workout-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-  );
+  const [workoutId] = useState(() => createId("workout"));
   const [exerciseIndex, setExerciseIndex] = useState(0);
   const [setNumber, setSetNumber] = useState(1);
   const [isAdjustingReps, setIsAdjustingReps] = useState(false);
@@ -37,9 +41,13 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
   const [holdElapsedSeconds, setHoldElapsedSeconds] = useState(0);
   const [workoutNotes, setWorkoutNotes] = useState("");
   const [restRemaining, setRestRemaining] = useState(null);
+  const [restEndsAt, setRestEndsAt] = useState(null);
+  const [restTotalSeconds, setRestTotalSeconds] = useState(PRESCRIPTION_DEFAULTS.restSeconds);
+  const [restStatusMessage, setRestStatusMessage] = useState("");
   const [pendingAction, setPendingAction] = useState(null);
   const [setsLogged, setSetsLogged] = useState(0);
   const [finished, setFinished] = useState(false);
+  const notesRef = useRef(null);
   const { registerSession, requestExit, completeSession } =
     useSessionExitGuard();
 
@@ -59,21 +67,57 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
   );
 
   useEffect(() => {
-    if (restRemaining === null || restRemaining <= 0) return undefined;
-    const timer = setTimeout(
-      () => setRestRemaining((remaining) => Math.max(0, remaining - 1)),
-      1000,
-    );
-    return () => clearTimeout(timer);
-  }, [restRemaining]);
+    if (restEndsAt === null) return undefined;
+
+    let completed = false;
+    const syncRest = () => {
+      const remaining = Math.max(0, Math.ceil((restEndsAt - Date.now()) / 1000));
+      setRestRemaining(remaining);
+      if (remaining > 0 || completed) return;
+      completed = true;
+      if (typeof window !== "undefined" && "navigator" in window && navigator.vibrate) {
+        try {
+          navigator.vibrate([200, 100, 200]);
+        } catch {}
+      }
+      playRestCompleteSound();
+      if (pendingAction) {
+        setRestStatusMessage(
+          pendingAction === "finish" ? "Rest complete. Finish workout when ready." : "Rest complete. Next exercise ready.",
+        );
+      } else {
+        setRestStatusMessage(`Rest complete. Ready for set ${setNumber}.`);
+        setRestEndsAt(null);
+        setRestRemaining(null);
+      }
+    };
+
+    syncRest();
+    const interval = setInterval(syncRest, 250);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") syncRest();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [restEndsAt, pendingAction, setNumber]);
 
   useEffect(() => {
     if (holdStartedAt === null) return undefined;
     const updateElapsed = () =>
       setHoldElapsedSeconds(Math.floor((Date.now() - holdStartedAt) / 1000));
     updateElapsed();
-    const timer = setInterval(updateElapsed, 1000);
-    return () => clearInterval(timer);
+    const timer = setInterval(updateElapsed, 250);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") updateElapsed();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [holdStartedAt]);
 
   const movement = exercises[exerciseIndex];
@@ -97,10 +141,18 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
   }`;
   const holdGoalReached = holdElapsedSeconds >= holdTarget;
   const prescribedSets = PRESCRIPTION_DEFAULTS.sets;
+  const restProgress =
+    restTotalSeconds > 0 && restRemaining !== null
+      ? Math.max(0, Math.min(1, restRemaining / restTotalSeconds))
+      : 0;
 
   function startRest(action = null) {
+    const seconds = PRESCRIPTION_DEFAULTS.restSeconds;
+    setRestStatusMessage("");
     setPendingAction(action);
-    setRestRemaining(PRESCRIPTION_DEFAULTS.restSeconds);
+    setRestTotalSeconds(seconds);
+    setRestRemaining(seconds);
+    setRestEndsAt(Date.now() + seconds * 1000);
   }
 
   function completeSet(metrics) {
@@ -131,10 +183,12 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
   }
 
   function logDefaultRepSet() {
+    playActionSound();
     completeSet({ reps: repTarget, holdSeconds: null });
   }
 
   function beginRepAdjustment() {
+    playActionSound();
     setAdjustedReps(String(repTarget));
     setIsAdjustingReps(true);
   }
@@ -142,10 +196,12 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
   function logAdjustedRepSet() {
     const reps = Number(adjustedReps);
     if (!Number.isInteger(reps) || reps < 1) return;
+    playActionSound();
     completeSet({ reps, holdSeconds: null });
   }
 
   function saveWorkoutNotes() {
+    playActionSound();
     completeWorkout({
       id: workoutId,
       branchId,
@@ -156,13 +212,31 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
     completeSession(onClose);
   }
 
+  useEffect(() => {
+    if (!finished) return;
+    playCelebrationSound();
+  }, [finished]);
+
+  useEffect(() => {
+    if (!finished) return;
+    const el = notesRef.current;
+    if (!el) return;
+    const maxHeight = 192; // ~12rem cap
+    el.style.height = "auto";
+    const nextHeight = Math.min(el.scrollHeight, maxHeight);
+    el.style.height = `${Math.max(96, nextHeight)}px`; // min ~6rem
+    el.style.overflowY = el.scrollHeight > maxHeight ? "auto" : "hidden";
+  }, [finished, workoutNotes]);
+
   function startHold() {
+    playActionSound();
     setHoldElapsedSeconds(0);
     setHoldStartedAt(Date.now());
   }
 
   function stopHold() {
     if (holdStartedAt === null) return;
+    playActionSound();
     const elapsedSeconds = Math.max(
       1,
       Math.floor((Date.now() - holdStartedAt) / 1000),
@@ -171,6 +245,7 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
   }
 
   function advance() {
+    playActionSound();
     if (pendingAction === "finish") {
       setFinished(true);
       return;
@@ -182,22 +257,38 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
     setHoldStartedAt(null);
     setHoldElapsedSeconds(0);
     setPendingAction(null);
+    setRestEndsAt(null);
     setRestRemaining(null);
+    setRestStatusMessage("");
   }
 
   function skipRest() {
+    playActionSound();
+    setRestStatusMessage("");
+    setRestEndsAt(Date.now());
     setRestRemaining(0);
   }
 
   function extendRest() {
-    setRestRemaining((remaining) =>
-      Math.min((remaining ?? 0) + 30, PRESCRIPTION_DEFAULTS.maxRestSeconds),
-    );
+    setRestEndsAt((endsAt) => {
+      if (endsAt === null) return endsAt;
+      const remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+      if (remaining >= PRESCRIPTION_DEFAULTS.maxRestSeconds) return endsAt;
+      playActionSound();
+      const nextRemaining = Math.min(
+        remaining + 30,
+        PRESCRIPTION_DEFAULTS.maxRestSeconds,
+      );
+      const nextEndsAt = Date.now() + nextRemaining * 1000;
+      setRestTotalSeconds((total) => Math.max(total, nextRemaining));
+      setRestRemaining(nextRemaining);
+      return nextEndsAt;
+    });
   }
 
   if (finished) {
     return (
-      <div className="fixed inset-0 z-60 overflow-y-auto bg-[#050400] px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-6">
+      <div className="fixed inset-0 z-60 overflow-y-auto bg-[#050400] px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))]">
         <main className="mx-auto flex min-h-[85dvh] max-w-lg flex-col justify-center text-center">
           <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-[#D4AF37] text-3xl text-[#D4AF37] shadow-[0_0_36px_rgba(212,175,55,0.3)]">
             ✓
@@ -217,11 +308,12 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
               Workout notes · optional
             </span>
             <textarea
+              ref={notesRef}
               rows={4}
               value={workoutNotes}
               onChange={(event) => setWorkoutNotes(event.target.value)}
               placeholder="Anything to remember about this workout?"
-              className="w-full resize-y rounded-xl border border-[#3d3000] bg-[#1a1400] px-3 py-3 text-base text-white placeholder:text-[#5a4a20] focus:border-[#D4AF37] focus:outline-none"
+              className="w-full min-h-24 max-h-48 resize-none overflow-y-auto rounded-xl border border-[#3d3000] bg-[#1a1400] px-3 py-3 text-base text-white placeholder:text-[#5a4a20] focus:border-[#D4AF37] focus:outline-none"
             />
           </label>
           <button
@@ -238,7 +330,7 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
 
   if (!movement) {
     return (
-      <div className="fixed inset-0 z-60 overflow-y-auto bg-[#050400] px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-6">
+      <div className="fixed inset-0 z-60 overflow-y-auto bg-[#050400] px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))]">
         <main className="mx-auto flex min-h-[85dvh] max-w-lg flex-col justify-center text-center">
           <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#D4AF37]">
             Workout unavailable
@@ -263,7 +355,7 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 z-60 overflow-y-auto bg-[#050400] px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-6">
+    <div className="fixed inset-0 z-60 overflow-y-auto bg-[#050400] px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))]">
       <main className="mx-auto max-w-lg">
         <header className="flex items-center justify-between gap-3">
           <div>
@@ -349,27 +441,51 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
 
         {restRemaining !== null ? (
           <section className="mt-5 rounded-2xl border border-[#263241] bg-[#0b1018] p-5 text-center">
+            <p className="sr-only" aria-live="polite" aria-atomic="true">
+              {restStatusMessage}
+            </p>
             {restRemaining > 0 ? (
               <>
                 <p className="text-xs font-bold uppercase tracking-widest text-[#93c5fd]">
                   ↓ Rest timer · counting down
                 </p>
-                <p className="mt-2 text-5xl font-bold tabular-nums text-[#bfdbfe]">
+                <p
+                  className="mt-2 text-5xl font-bold tabular-nums text-[#bfdbfe]"
+                  aria-live="off"
+                >
                   {formatClock(restRemaining)}
                 </p>
+                <div
+                  className="mx-auto mt-4 h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-[#172131]"
+                  role="progressbar"
+                  aria-label="Rest time remaining"
+                  aria-valuemin={0}
+                  aria-valuemax={restTotalSeconds || PRESCRIPTION_DEFAULTS.restSeconds}
+                  aria-valuenow={restRemaining}
+                >
+                  <div
+                    className="h-full rounded-full bg-[#60a5fa] transition-[width] duration-300 ease-linear"
+                    style={{ width: `${restProgress * 100}%` }}
+                  />
+                </div>
                 <div className="mt-4 flex justify-center gap-2">
-                  {restRemaining < PRESCRIPTION_DEFAULTS.maxRestSeconds && (
-                    <button
-                      type="button"
-                      onClick={extendRest}
-                      className="rounded-lg border border-[#263241] bg-[#0b1018] px-4 py-2 text-sm font-semibold text-[#bfdbfe] active:bg-[#172131]"
-                    >
-                      +30 sec
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={extendRest}
+                    disabled={restRemaining >= PRESCRIPTION_DEFAULTS.maxRestSeconds}
+                    aria-label="Add 30 seconds to rest timer"
+                    className={`rounded-lg border px-4 py-2 text-sm font-semibold transition-opacity ${
+                      restRemaining >= PRESCRIPTION_DEFAULTS.maxRestSeconds
+                        ? "cursor-not-allowed border-[#1f2937] bg-[#0b1018] text-[#6b7280] opacity-50"
+                        : "border-[#263241] bg-[#0b1018] text-[#bfdbfe] active:bg-[#172131]"
+                    }`}
+                  >
+                    +30 sec
+                  </button>
                   <button
                     type="button"
                     onClick={skipRest}
+                    aria-label="Skip rest timer"
                     className="rounded-lg border border-[#263241] bg-[#0b1018] px-4 py-2 text-sm font-semibold text-[#bfdbfe] active:bg-[#172131]"
                   >
                     Skip rest
@@ -393,7 +509,11 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
                 </p>
                 <button
                   type="button"
-                  onClick={() => setRestRemaining(null)}
+                  onClick={() => {
+                    setRestEndsAt(null);
+                    setRestRemaining(null);
+                    setRestStatusMessage("");
+                  }}
                   className="mt-3 w-full rounded-xl border border-[#263241] py-3 font-semibold text-white active:bg-[#172131]"
                 >
                   Continue to set {setNumber}

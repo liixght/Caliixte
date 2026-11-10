@@ -5,6 +5,7 @@ import VideoPanel from "@/components/VideoPanel";
 import { MuscleGroupStrip } from "@/components/MuscleGroupStrip";
 import { useSessionExitGuard } from "@/components/SessionExitGuard";
 import { asArray } from "@/lib/dataWarnings";
+import { playActionSound } from "@/lib/sounds";
 
 function formatClock(seconds) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -34,8 +35,16 @@ export default function SkillPracticeScreen({ path, step, onClose, onLog }) {
     if (timerStartedAt === null) return undefined;
     const update = () =>
       setElapsedSeconds(Math.floor((Date.now() - timerStartedAt) / 1000));
+    update();
     const interval = setInterval(update, 250);
-    return () => clearInterval(interval);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") update();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [timerStartedAt]);
 
   function useTimerValue() {
@@ -53,6 +62,7 @@ export default function SkillPracticeScreen({ path, step, onClose, onLog }) {
     const value = Number(metricInput);
     if (!Number.isInteger(value) || value < 1) return;
 
+    playActionSound();
     onLog({
       reps: isHold ? null : value,
       holdSeconds: isHold ? value : null,
@@ -61,7 +71,7 @@ export default function SkillPracticeScreen({ path, step, onClose, onLog }) {
   }
 
   return (
-    <div className="fixed inset-0 z-60 overflow-y-auto bg-[#050400] px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-6">
+    <div className="fixed inset-0 z-60 overflow-y-auto bg-[#050400] px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))]">
       <main className="mx-auto max-w-lg">
         <header className="flex items-center justify-between gap-3">
           <div>

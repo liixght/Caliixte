@@ -319,7 +319,10 @@ export const SKILL_STEPS = {
   "pull-ups": {
     id: "pull-ups",
     muscles: BRANCH_MUSCLES.pull,
-    media: EMPTY_MEDIA,
+    media: {
+      ...EMPTY_MEDIA,
+      posterUrl: "https://images.pexels.com/photos/7259823/pexels-photo-7259823.jpeg",
+    },
     name: "Full Pull-Up",
     mode: "reps",
     cue: "Grip the bar tightly, depress your scapula, and pull your chest to the bar with zero momentum.",
@@ -425,7 +428,10 @@ export const SKILL_STEPS = {
   "straddle-planche": {
     id: "straddle-planche",
     muscles: ["chest", "deltoids", "triceps", "abs"],
-    media: EMPTY_MEDIA,
+    media: {
+      ...EMPTY_MEDIA,
+      posterUrl: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSGjYk1EwYToNt7-RjC4zwzM9pnslcA890f_pH7OlEH3Q&s=10"
+    },
     name: "Straddle planche",
     mode: "hold",
     cue: "Extend your legs wide in a straddle while keeping your body parallel to the ground.",
@@ -448,7 +454,8 @@ export const SKILL_STEPS = {
     media: {
       ...EMPTY_MEDIA,
       posterUrl:
-        "https://images.unsplash.com/photo-1516208813382-cbaf53501037?auto=format&fit=crop&w=900&q=80",
+        // "https://images.unsplash.com/photo-1516208813382-cbaf53501037?auto=format&fit=crop&w=900&q=80",
+        "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTnwwvOx9-AE0QIYhrs5Ur4OJvoqjIPz3Dnybu9leGFyg&s=10"
     },
     name: "Full planche",
     mode: "hold",
@@ -501,7 +508,10 @@ export const SKILL_STEPS = {
   "muscle-up": {
     id: "muscle-up",
     muscles: ["lats", "triceps", "chest", "deltoids", "abs"],
-    media: EMPTY_MEDIA,
+    media: {
+      ...EMPTY_MEDIA,
+      posterUrl: "https://images.pexels.com/photos/13993573/pexels-photo-13993573.jpeg"
+    },
     name: "Full Bar Muscle-Up",
     mode: "reps",
     cue: "Drive an explosive pull, lean your shoulders over the bar during the transition, and press out the straight bar dip.",
@@ -562,7 +572,10 @@ export const SKILL_STEPS = {
   "full-pistol-squat": {
     id: "full-pistol-squat",
     muscles: ["quads", "glutes", "hamstrings"],
-    media: EMPTY_MEDIA,
+    media: {
+      ...EMPTY_MEDIA,
+      posterUrl: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT09fUQ7aPJDVzAlQFcUd3pNjPsYg3mdV0_m01-pGvfFA&s=10"
+    },
     name: "Full Pistol Squat",
     mode: "reps",
     cue: "Lower into a full single-leg squat with your opposite leg extended straight ahead, then drive back to standing.",
@@ -623,7 +636,7 @@ export const SKILL_PATHS = [
   {
     id: "pull-up",
     name: "Pull-Up",
-    category: "Pull Strength",
+    category: "Pull & Core Control",
     difficulty: "Intermediate",
     summary:
       "A 5-step progressive path from dead hangs and scapular control to unlocking your first unassisted pull-up.",
@@ -637,9 +650,25 @@ export const SKILL_PATHS = [
     source: PULLUP_SOURCE,
   },
   {
+    id: "pistol-squat",
+    name: "Pistol Squat",
+    category: "Leg Skills",
+    difficulty: "Intermediate",
+    summary:
+      "Build single-leg quad strength, ankle mobility, and balance control to master full pistol squats.",
+    stepIds: [
+      "box-pistol-squat",
+      "assisted-pistol-squat",
+      "elevated-pistol-squat",
+      "pistol-squat-negative",
+      "full-pistol-squat",
+    ],
+    source: PISTOL_SQUAT_SOURCE,
+  },
+  {
     id: "front-lever",
     name: "Front Lever",
-    category: "Pull Strength & Core Control",
+    category: "Pull & Core Control",
     difficulty: "Advanced",
     summary:
       "A long-term straight-arm pull-strength progression from scapular control and tucked holds to the full hold.",
@@ -650,6 +679,22 @@ export const SKILL_PATHS = [
       "front-lever",
     ],
     source: FRONT_LEVER_SOURCE,
+  },
+  {
+    id: "muscle-up",
+    name: "Muscle-Up",
+    category: "Pull & Core Control",
+    difficulty: "Advanced",
+    summary:
+      "Master high pulling power, dip strength, and the turnover transition to unlock your first muscle-up.",
+    stepIds: [
+      "pull-chest-to-bar",
+      "straight-bar-dip",
+      "false-grip-hang",
+      "muscle-up-negative",
+      "muscle-up",
+    ],
+    source: MUSCLE_UP_SOURCE,
   },
   {
     id: "planche",
@@ -669,38 +714,6 @@ export const SKILL_PATHS = [
       "full-planche",
     ],
     source: PLANCHE_SOURCE,
-  },
-  {
-    id: "muscle-up",
-    name: "Muscle-Up",
-    category: "Pull Strength & Core Control",
-    difficulty: "Advanced",
-    summary:
-      "Master high pulling power, dip strength, and the turnover transition to unlock your first muscle-up.",
-    stepIds: [
-      "pull-chest-to-bar",
-      "straight-bar-dip",
-      "false-grip-hang",
-      "muscle-up-negative",
-      "muscle-up",
-    ],
-    source: MUSCLE_UP_SOURCE,
-  },
-  {
-    id: "pistol-squat",
-    name: "Pistol Squat",
-    category: "Leg Strength",
-    difficulty: "Intermediate",
-    summary:
-      "Build single-leg quad strength, ankle mobility, and balance control to master full pistol squats.",
-    stepIds: [
-      "box-pistol-squat",
-      "assisted-pistol-squat",
-      "elevated-pistol-squat",
-      "pistol-squat-negative",
-      "full-pistol-squat",
-    ],
-    source: PISTOL_SQUAT_SOURCE,
   },
 ];
 

@@ -9,6 +9,7 @@ import SkillPracticeScreen from "@/components/SkillPracticeScreen";
 import { MuscleGroupStrip } from "@/components/MuscleGroupStrip";
 import PosterBackground from "@/components/PosterBackground";
 import { useHydrated, useSessionStore } from "@/store/useSessionStore";
+import { playActionSound, playCelebrationSound } from "@/lib/sounds";
 
 const EMPTY_LIST = Object.freeze([]);
 
@@ -141,7 +142,7 @@ export default function SkillsScreen() {
     return (
       <>
         <SkillsBackground />
-        <main className="relative z-10 mx-auto max-w-lg px-5 pb-32 pt-6">
+        <main className="relative z-10 mx-auto max-w-lg px-5 pb-32 pt-[calc(1.5rem+env(safe-area-inset-top))]">
           <header>
             <button
               type="button"
@@ -288,6 +289,7 @@ export default function SkillsScreen() {
                         <button
                           type="button"
                           onClick={() => {
+                            playActionSound();
                             if (achieved) {
                               setSkillStepAchieved(stepId, false);
                               setConfirmingStepId(null);
@@ -295,6 +297,7 @@ export default function SkillsScreen() {
                               setConfirmingStepId(stepId);
                             } else {
                               setSkillStepAchieved(stepId, true);
+                              playCelebrationSound();
                               setConfirmingStepId(null);
                             }
                           }}
@@ -324,7 +327,9 @@ export default function SkillsScreen() {
                             <button
                               type="button"
                               onClick={() => {
+                                playActionSound();
                                 setSkillStepAchieved(stepId, true);
+                                playCelebrationSound();
                                 setConfirmingStepId(null);
                               }}
                               className="flex-1 rounded-lg bg-[#D4AF37] px-3 py-2 text-sm font-semibold text-black"
@@ -400,7 +405,7 @@ export default function SkillsScreen() {
   return (
     <>
       <SkillsBackground />
-      <main className="relative z-10 mx-auto max-w-lg px-5 pb-32 pt-6">
+      <main className="relative z-10 mx-auto max-w-lg px-5 pb-32 pt-[calc(1.5rem+env(safe-area-inset-top))]">
         <header>
           <div className="flex items-center gap-3">
             <BrandMark size={40} />

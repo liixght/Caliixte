@@ -4,6 +4,7 @@ import { APP_NAME, APP_TAGLINE, APP_THEME_COLOR } from "@/config";
 import TabBar from "@/components/TabBar";
 import OnboardingGate from "@/components/OnboardingGate";
 import SessionExitGuard from "@/components/SessionExitGuard";
+import ReminderManager from "@/components/ReminderManager";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -45,6 +46,7 @@ export default function RootLayout({ children }) {
         <OnboardingGate>
           <SessionExitGuard>
             {children}
+            <ReminderManager />
             <TabBar />
           </SessionExitGuard>
         </OnboardingGate>

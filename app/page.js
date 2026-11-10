@@ -27,20 +27,13 @@ import {
   formatSetMetric,
   relativeDay,
 } from "@/lib/progress";
-
-const REST_DAY_MESSAGES = [
-  "Today is your day off—you earned it. Recovery is part of the work.",
-  "Rest well. Your body is building strength between sessions.",
-  "A lighter day still moves you forward. Enjoy your recovery.",
-  "Take the day to recharge. You’ll be ready for the next session.",
-];
+import { getRestDayMessage } from "@/data/restDayMessages";
 
 export default function HomeScreen() {
   const [branchId, setBranchId] = useState("push");
   const [selected, setSelected] = useState(null); // selected phase overview
   const [activeWorkout, setActiveWorkout] = useState(null);
-  const restDayMessage =
-    REST_DAY_MESSAGES[new Date().getUTCDay() % REST_DAY_MESSAGES.length];
+  const restDayMessage = getRestDayMessage();
   const branch = BRANCHES[branchId];
   const phases = asArray(branch?.phases);
 
@@ -102,7 +95,7 @@ export default function HomeScreen() {
           backgroundPosition: "center 38%",
         }}
       />
-      <main className="relative mx-auto max-w-lg px-5 pb-32 pt-6">
+      <main className="relative mx-auto max-w-lg px-5 pb-32 pt-[calc(1.5rem+env(safe-area-inset-top))]">
         {/* Compact header */}
         <header className="flex items-start justify-between gap-4 select-none">
           <div className="flex items-center gap-2">
@@ -310,7 +303,7 @@ export default function HomeScreen() {
                       }`}
                     >
                       {isSummit
-                        ? "Phase 6 — The Skill"
+                        ? "Phase 6 — Skill"
                         : `Phase ${p.phase} — ${PHASE_LABELS[p.phase] ?? "Training"}`}
                       {state === "current" && !isSummit && (
                         <span className="ml-2 text-white/70">

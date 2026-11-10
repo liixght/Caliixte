@@ -90,7 +90,7 @@ export default function OnboardingPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-lg flex-col px-6 pb-10 pt-16">
+    <main className="mx-auto flex min-h-dvh max-w-lg flex-col px-6 pb-10 pt-[calc(4rem+env(safe-area-inset-top))]">
       {/* Progress */}
       <div className="flex gap-1.5">
         {STEPS.map((s, i) => (

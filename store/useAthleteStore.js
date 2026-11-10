@@ -23,6 +23,9 @@ export const useAthleteStore = create(
       trainingSplit: normalizeTrainingSplit(DEFAULT_TRAINING_SPLIT),
       theme: "dark",
       onboardedAt: null,
+      remindersEnabled: false,
+      lastSplitReminderDay: null,
+      lastSkillReminderDay: null,
 
       // Returns a result instead of void so callers can surface the reason.
       // Every name write goes through here, so no screen can bypass the rule.
@@ -43,6 +46,10 @@ export const useAthleteStore = create(
 
       setTheme: (theme) => set({ theme: theme === "light" ? "light" : "dark" }),
 
+      setRemindersEnabled: (enabled) => set({ remindersEnabled: Boolean(enabled) }),
+      setLastSplitReminderDay: (dayKey) => set({ lastSplitReminderDay: dayKey || null }),
+      setLastSkillReminderDay: (dayKey) => set({ lastSkillReminderDay: dayKey || null }),
+
       completeOnboarding: () => set({ onboardedAt: new Date().toISOString() }),
 
       reset: () =>
@@ -53,11 +60,14 @@ export const useAthleteStore = create(
           trainingSplit: normalizeTrainingSplit(DEFAULT_TRAINING_SPLIT),
           theme: "dark",
           onboardedAt: null,
+          remindersEnabled: false,
+          lastSplitReminderDay: null,
+          lastSkillReminderDay: null,
         }),
     }),
     {
       name: "athlete-profile-v1",
-      version: 4,
+      version: 5,
       migrate: (persisted) => {
         const profile = persisted ?? {};
         return {
@@ -66,6 +76,9 @@ export const useAthleteStore = create(
             profile.trainingSplit ?? DEFAULT_TRAINING_SPLIT,
           ),
           theme: profile.theme === "light" ? "light" : "dark",
+          remindersEnabled: Boolean(profile.remindersEnabled),
+          lastSplitReminderDay: profile.lastSplitReminderDay ?? null,
+          lastSkillReminderDay: profile.lastSkillReminderDay ?? null,
         };
       },
     },

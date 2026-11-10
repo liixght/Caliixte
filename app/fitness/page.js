@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useHydrated, useSessionStore } from "@/store/useSessionStore";
 import { useSessionExitGuard } from "@/components/SessionExitGuard";
 import { FITNESS_ACTIVITIES, FITNESS_WORKOUTS } from "@/data/fitness";
 import { asArray } from "@/lib/dataWarnings";
 import PosterBackground from "@/components/PosterBackground";
 import VideoPanel from "@/components/VideoPanel";
+import { playActionSound, playCelebrationSound } from "@/lib/sounds";
 
 function elapsedMilliseconds(run, now) {
   return (
@@ -164,6 +165,7 @@ export default function FitnessPage() {
   );
   const activeRunnerOpen =
     Boolean(activeRun) && selectedActivityId === activeRun.activityType;
+  const completedCelebrationRef = useRef(false);
   const preparingActivity = asArray(FITNESS_ACTIVITIES).find(
     (activity) => activity?.id === preparingWorkout?.activityId,
   );
@@ -194,11 +196,16 @@ export default function FitnessPage() {
     }
 
     const updateClock = () => setNow(Date.now());
+    const onVisible = () => {
+      if (document.visibilityState === "visible") updateClock();
+    };
     const initialUpdate = window.setTimeout(updateClock, 0);
     const interval = window.setInterval(updateClock, 1000);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       window.clearTimeout(initialUpdate);
       window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [activeRunId, segmentStartedAt]);
 
@@ -235,19 +242,32 @@ export default function FitnessPage() {
     if (isWorkoutComplete && !isSessionPaused) pauseRun();
   }, [isSessionPaused, isWorkoutComplete, pauseRun]);
 
+  useEffect(() => {
+    if (isWorkoutComplete && !completedCelebrationRef.current) {
+      completedCelebrationRef.current = true;
+      playCelebrationSound();
+    }
+    if (!isWorkoutComplete) {
+      completedCelebrationRef.current = false;
+    }
+  }, [isWorkoutComplete]);
+
   function beginRun(activityType) {
     if (!hydrated || activeRun) return;
+    playActionSound();
     setSelectedActivityId(activityType);
     startRun(activityType);
   }
 
   function beginWorkout(activity, workout) {
     if (!hydrated || activeRun) return;
+    playActionSound();
     setPreparingWorkout({ activityId: activity.id, workoutId: workout.id });
     setPreparationCountdown(null);
   }
 
   function finishSession() {
+    playActionSound();
     finishRun();
     setSelectedActivityId(null);
   }
@@ -262,6 +282,7 @@ export default function FitnessPage() {
       cancelLabel: "Keep session",
       danger: true,
       onConfirm: () => {
+        playActionSound();
         discardActiveRun();
         setSelectedActivityId(null);
       },
@@ -278,7 +299,7 @@ export default function FitnessPage() {
     const firstExercise = exercises[0];
 
     return (
-      <main className="mx-auto min-h-dvh max-w-lg px-5 pb-32 pt-6">
+      <main className="mx-auto min-h-dvh max-w-lg px-5 pb-32 pt-[calc(1.5rem+env(safe-area-inset-top))]">
         <header>
           <button
             type="button"
@@ -307,7 +328,10 @@ export default function FitnessPage() {
           <>
             <button
               type="button"
-              onClick={() => setPreparationCountdown(5)}
+              onClick={() => {
+                playActionSound();
+                setPreparationCountdown(5);
+              }}
               className="mt-5 min-h-14 w-full rounded-xl bg-[#D4AF37] px-4 py-4 text-base font-bold text-black shadow-[0_0_20px_rgba(212,175,55,0.2)] active:opacity-80"
             >
               Start workout
@@ -376,7 +400,7 @@ export default function FitnessPage() {
     );
 
     return (
-      <main className="mx-auto min-h-dvh max-w-lg px-5 pb-32 pt-6">
+      <main className="mx-auto min-h-dvh max-w-lg px-5 pb-32 pt-[calc(1.5rem+env(safe-area-inset-top))]">
         <header className="flex items-center gap-3">
           <button
             type="button"
@@ -580,7 +604,7 @@ export default function FitnessPage() {
     const workouts = asArray(FITNESS_WORKOUTS[selectedActivity.id]);
 
     return (
-      <main className="mx-auto min-h-dvh max-w-lg px-5 pb-32 pt-6">
+      <main className="mx-auto min-h-dvh max-w-lg px-5 pb-32 pt-[calc(1.5rem+env(safe-area-inset-top))]">
         <header>
           <button
             type="button"
@@ -689,7 +713,7 @@ export default function FitnessPage() {
   }
 
   return (
-    <main className="mx-auto min-h-dvh max-w-lg px-5 pb-32 pt-6">
+    <main className="mx-auto min-h-dvh max-w-lg px-5 pb-32 pt-[calc(1.5rem+env(safe-area-inset-top))]">
       <header>
         <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#D4AF37]">
           Movement for every pace

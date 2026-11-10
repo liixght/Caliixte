@@ -23,6 +23,11 @@ import { useSessionStore, useHydrated } from "@/store/useSessionStore";
 import { useAthleteStore } from "@/store/useAthleteStore";
 import { useSessionExitGuard } from "@/components/SessionExitGuard";
 import {
+  ensureNotificationPermission,
+  notificationsSupported,
+  registerReminderServiceWorker,
+} from "@/lib/notifications";
+import {
   sessionDayCount,
   dayStreak,
   daysSinceBranchTrained,
@@ -49,8 +54,13 @@ export default function ProfileScreen() {
   const trainingSplit = useAthleteStore((s) => s.trainingSplit);
   const setTrainingSplit = useAthleteStore((s) => s.setTrainingSplit);
   const setAthleteName = useAthleteStore((s) => s.setName);
+  const setSex = useAthleteStore((s) => s.setSex);
   const theme = useAthleteStore((s) => s.theme);
   const setTheme = useAthleteStore((s) => s.setTheme);
+  const remindersEnabled = useAthleteStore((s) => s.remindersEnabled);
+  const setRemindersEnabled = useAthleteStore((s) => s.setRemindersEnabled);
+  const setLastSplitReminderDay = useAthleteStore((s) => s.setLastSplitReminderDay);
+  const setLastSkillReminderDay = useAthleteStore((s) => s.setLastSkillReminderDay);
   const resetAthlete = useAthleteStore((s) => s.reset);
   const resetProgress = useSessionStore((s) => s.resetProgress);
   const { requestConfirmation } = useSessionExitGuard();
@@ -61,6 +71,7 @@ export default function ProfileScreen() {
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(athleteName);
   const [nameError, setNameError] = useState("");
+  const [reminderStatus, setReminderStatus] = useState("");
 
   const hydrated = useHydrated();
   const allSets = useSessionStore((s) => s.sets);
@@ -100,7 +111,7 @@ export default function ProfileScreen() {
 
   if (settingsScreen) {
     return (
-      <main className="mx-auto min-h-dvh max-w-lg px-5 pb-32 pt-6">
+      <main className="mx-auto min-h-dvh max-w-lg px-5 pb-32 pt-[calc(1.5rem+env(safe-area-inset-top))]">
         <header className="flex items-center gap-4">
           <button
             type="button"
@@ -141,6 +152,91 @@ export default function ProfileScreen() {
               );
             })}
           </div>
+        </section>
+
+        <section className="mt-6 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4">
+          <h2 className="text-sm font-semibold text-white">Body form</h2>
+          <p className="mt-1 text-xs text-[#8a7040]">
+            Chooses the figure shown on your progress heatmap. You can change this anytime.
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {[
+              { value: "male", label: "Male" },
+              { value: "female", label: "Female" },
+            ].map((option) => {
+              const active = athleteSex === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSex(option.value)}
+                  className={`rounded-xl border px-3 py-3 text-sm font-semibold transition-colors ${
+                    active
+                      ? "border-[#D4AF37] bg-[#1a1400] text-[#D4AF37]"
+                      : "border-[#2a2000] text-[#b8a060] active:bg-[#1a1400]"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="mt-6 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4">
+          <h2 className="text-sm font-semibold text-white">Reminders</h2>
+          <p className="mt-1 text-xs leading-relaxed text-[#8a7040]">
+            Enable gentle, non-time-sensitive reminders. If you leave the app with a workout session still in progress, you can get a single reminder later so you don’t forget to finish it. Daily scheduled reminders will be added with backend support. On iPhone, install the app to Home Screen and allow notifications for best results.
+          </p>
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[#2a2000] bg-[#0a0700] p-3">
+            <div>
+              <p className="text-sm font-medium text-white">Enable reminders</p>
+              <p className="mt-0.5 text-xs text-[#8a7040]">
+                No daily/time-sensitive notification stacks. Currently used only for contextual reminders (e.g. unfinished active session).
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-pressed={remindersEnabled}
+              onClick={async () => {
+                if (remindersEnabled) {
+                  setRemindersEnabled(false);
+                  setReminderStatus("Reminders turned off.");
+                  return;
+                }
+                if (!notificationsSupported()) {
+                  setReminderStatus("Notifications are not supported on this device/browser.");
+                  return;
+                }
+                await registerReminderServiceWorker();
+                const permission = await ensureNotificationPermission();
+                if (permission === "granted") {
+                  setLastSplitReminderDay(null);
+                  setLastSkillReminderDay(null);
+                  setRemindersEnabled(true);
+                  setReminderStatus("Reminders enabled. You'll only receive gentle contextual reminders (no daily stacks).");
+                } else if (permission === "denied") {
+                  setRemindersEnabled(false);
+                  setReminderStatus("Notification permission was denied. Enable it in your device/browser settings to receive reminders.");
+                } else {
+                  setReminderStatus("Notification permission was not granted.");
+                }
+              }}
+              className={`rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
+                remindersEnabled
+                  ? "border-[#D4AF37] bg-[#1a1400] text-[#D4AF37]"
+                  : "border-[#2a2000] text-[#b8a060] active:bg-[#1a1400]"
+              }`}
+            >
+              {remindersEnabled ? "On" : "Off"}
+            </button>
+          </div>
+          {reminderStatus && (
+            <p className="mt-3 rounded-xl border border-[#2a2000] bg-[#0a0700] px-3 py-2 text-xs leading-relaxed text-[#b8a060]">
+              {reminderStatus}
+            </p>
+          )}
         </section>
 
         <section className="mt-6 rounded-2xl border border-rose-700/60 bg-rose-950/20 p-4">
@@ -284,7 +380,7 @@ export default function ProfileScreen() {
   }
 
   return (
-    <main className="mx-auto max-w-lg px-5 pb-32 pt-6">
+    <main className="mx-auto max-w-lg px-5 pb-32 pt-[calc(1.5rem+env(safe-area-inset-top))]">
       <header className="flex items-center justify-between">
         <BrandMark size={40} />
         <h1 className="text-lg font-semibold text-white">My Progress</h1>

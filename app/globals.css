@@ -82,6 +82,7 @@
 html,
 body {
     min-height: 100dvh;
+    background-color: var(--app-canvas);
 }
 
 * {
