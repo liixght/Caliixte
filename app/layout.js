@@ -4,6 +4,7 @@ import "./globals.css";
 import { APP_NAME, APP_TAGLINE, APP_THEME_COLOR } from "@/config";
 import TabBar from "@/components/TabBar";
 import OnboardingGate from "@/components/OnboardingGate";
+import InstallGate from "@/components/InstallGate";
 import SessionExitGuard from "@/components/SessionExitGuard";
 import ReminderManager from "@/components/ReminderManager";
 
@@ -26,6 +27,9 @@ export const viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover", // lets us pad for the iPhone home indicator via safe-area insets
+  // Let the OS keyboard overlay the app instead of resizing the page on
+  // Chromium. Field screens reserve bottom room for it, so the app stays put.
+  interactiveWidget: "overlays-content",
 };
 
 export default function RootLayout({ children }) {
@@ -34,13 +38,15 @@ export default function RootLayout({ children }) {
       <body
         className={`${GeistSans.variable} ${GeistMono.variable} antialiased`}
       >
-        <OnboardingGate>
-          <SessionExitGuard>
-            {children}
-            <ReminderManager />
-            <TabBar />
-          </SessionExitGuard>
-        </OnboardingGate>
+        <InstallGate>
+          <OnboardingGate>
+            <SessionExitGuard>
+              {children}
+              <ReminderManager />
+              <TabBar />
+            </SessionExitGuard>
+          </OnboardingGate>
+        </InstallGate>
       </body>
     </html>
   );

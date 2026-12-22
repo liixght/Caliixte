@@ -81,8 +81,38 @@
 
 html,
 body {
-    min-height: 100dvh;
+    /* svh ignores browser chrome and the software keyboard, so pages keep a
+       stable height while a field is focused. vh is the older fallback. */
+    min-height: 100vh;
+    min-height: 100svh;
     background-color: var(--app-canvas);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+:root {
+    /* Filled in for touch devices below. Field screens pad by this amount so
+       their controls already sit above the keyboard before it rises. */
+    --keyboard-reserve: 0px;
+}
+
+@media (hover: none) and (pointer: coarse) {
+    @supports (height: 1svh) {
+        :root {
+            /* Portrait phones need about 35–40% of the screen for the keyboard.
+               The extra cushion covers keyboards with a suggestion toolbar. */
+            --keyboard-reserve: 44svh;
+        }
+    }
+
+    /* iOS Safari zooms the whole page when a focused field is under 16px.
+       Keep every text entry at 16px or larger on touch devices. */
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    textarea,
+    select {
+        font-size: max(16px, 1em) !important;
+        touch-action: manipulation;
+    }
 }
 
 * {

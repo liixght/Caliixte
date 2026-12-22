@@ -260,34 +260,32 @@ export default function ProfileScreen() {
         </section>
 
         {showResetDialog && (
-          <div className="fixed inset-0 z-100 flex items-center justify-center bg-black/80 p-5">
+          <div className="fixed inset-0 z-100 flex items-center justify-center bg-black/80 p-4 pb-[calc(var(--keyboard-reserve)+1rem)]">
             <section
               role="alertdialog"
               aria-modal="true"
               aria-labelledby="reset-progress-title"
               aria-describedby="reset-progress-description"
-              className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-rose-700/70 bg-[#0d0900] p-5 shadow-2xl"
+              className="max-h-[calc(100svh-var(--keyboard-reserve)-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-rose-700/70 bg-[#0d0900] p-4 shadow-2xl"
             >
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-rose-300">
                 Danger zone
               </p>
               <h2
                 id="reset-progress-title"
-                className="mt-2 text-xl font-semibold text-white"
+                className="mt-1.5 text-xl font-semibold text-white"
               >
                 Reset all progress?
               </h2>
               <p
                 id="reset-progress-description"
-                className="mt-2 text-sm leading-relaxed text-[#b8a060]"
+                className="mt-1.5 text-xs leading-relaxed text-[#b8a060]"
               >
-                This permanently deletes your logged strength sets, completed
-                workouts, skill practice and achievements, fitness sessions, and
-                any active session. This cannot be undone. Your username,
-                profile, and settings will stay; this will not log you out.
+                Deletes your training history permanently. This cannot be
+                undone. Your username, profile, and settings stay.
               </p>
               <form
-                className="mt-4"
+                className="mt-3"
                 onSubmit={(event) => {
                   event.preventDefault();
                   if (!resetPhraseMatches || !hydrated) return;
@@ -301,9 +299,9 @@ export default function ProfileScreen() {
                   htmlFor="reset-progress-confirmation"
                   className="block text-sm font-semibold text-white"
                 >
-                  To confirm, type this exact phrase:
+                  Type this exact phrase:
                 </label>
-                <code className="mt-2 block wrap-break-word rounded-lg bg-black/20 p-3 text-sm text-rose-200">
+                <code className="mt-1.5 block wrap-break-word rounded-lg bg-black/20 px-3 py-2 text-sm text-rose-200">
                   {resetPhrase}
                 </code>
                 <input
@@ -311,12 +309,13 @@ export default function ProfileScreen() {
                   type="text"
                   autoComplete="off"
                   spellCheck="false"
+                  enterKeyHint="done"
                   value={resetConfirmation}
                   onChange={(event) => setResetConfirmation(event.target.value)}
                   placeholder="Type the confirmation phrase"
-                  className="mt-3 w-full rounded-xl border border-rose-700/50 bg-[#0d0900] px-3 py-3 text-base text-white placeholder:text-[#5a4a20] focus:border-rose-400 focus:outline-none"
+                  className="mt-2 w-full rounded-xl border border-rose-700/50 bg-[#0d0900] px-3 py-2.5 text-base text-white placeholder:text-[#5a4a20] focus:border-rose-400 focus:outline-none"
                 />
-                <div className="mt-4 grid grid-cols-2 gap-2">
+                <div className="mt-3 grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => {

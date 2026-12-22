@@ -288,38 +288,38 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
 
   if (finished) {
     return (
-      <div className="fixed inset-0 z-60 overflow-y-auto bg-[#050400] px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))]">
-        <main className="mx-auto flex min-h-[85dvh] max-w-lg flex-col justify-center text-center">
-          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-[#D4AF37] text-3xl text-[#D4AF37] shadow-[0_0_36px_rgba(212,175,55,0.3)]">
+      <div className="fixed inset-0 z-60 overflow-y-auto bg-[#050400] px-5 pb-[calc(var(--keyboard-reserve)+2rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))]">
+        <main className="mx-auto flex min-h-[calc(85svh-var(--keyboard-reserve))] max-w-lg flex-col justify-center text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[#D4AF37] text-2xl text-[#D4AF37] shadow-[0_0_36px_rgba(212,175,55,0.3)] sm:h-20 sm:w-20 sm:text-3xl">
             ✓
           </div>
-          <p className="mt-6 text-xs font-bold uppercase tracking-[0.3em] text-[#D4AF37]">
+          <p className="mt-4 text-xs font-bold uppercase tracking-[0.3em] text-[#D4AF37] sm:mt-6">
             Workout complete
           </p>
-          <h1 className="mt-3 text-3xl font-bold text-white">
+          <h1 className="mt-2 text-3xl font-bold text-white sm:mt-3">
             {branch?.name ?? branchId} · Phase {phaseNumber}
           </h1>
-          <p className="mt-3 text-[#8a7040]">
+          <p className="mt-2 text-[#8a7040] sm:mt-3">
             {setsLogged} {setsLogged === 1 ? "set" : "sets"} logged across{" "}
             {exercises.length} exercises.
           </p>
-          <label className="mt-8 block text-left">
+          <label className="mt-4 block text-left sm:mt-8">
             <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
               Workout notes · optional
             </span>
             <textarea
               ref={notesRef}
-              rows={4}
+              rows={2}
               value={workoutNotes}
               onChange={(event) => setWorkoutNotes(event.target.value)}
               placeholder="Anything to remember about this workout?"
-              className="w-full min-h-24 max-h-48 resize-none overflow-y-auto rounded-xl border border-[#3d3000] bg-[#1a1400] px-3 py-3 text-base text-white placeholder:text-[#5a4a20] focus:border-[#D4AF37] focus:outline-none"
+              className="h-18 max-h-48 w-full resize-none overflow-y-auto rounded-xl border border-[#3d3000] bg-[#1a1400] px-3 py-3 text-base text-white placeholder:text-[#5a4a20] focus:border-[#D4AF37] focus:outline-none sm:h-32"
             />
           </label>
           <button
             type="button"
             onClick={saveWorkoutNotes}
-            className="mt-5 w-full rounded-xl bg-[#D4AF37] py-3.5 font-semibold text-black"
+            className="mt-3 w-full rounded-xl bg-[#D4AF37] py-3.5 font-semibold text-black sm:mt-5"
           >
             Save notes & finish
           </button>
@@ -355,7 +355,7 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 z-60 overflow-y-auto bg-[#050400] px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))]">
+    <div className="fixed inset-0 z-60 overflow-y-auto bg-[#050400] px-5 pb-[calc(var(--keyboard-reserve)+2rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))]">
       <main className="mx-auto max-w-lg">
         <header className="flex items-center justify-between gap-3">
           <div>
@@ -386,59 +386,9 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
           />
         </div>
 
-        <VideoPanel title={movement.name} media={movement.media} />
-
-        <section className="mt-4 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-5">
-          <p className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
-            {movement.benchmark ? "Benchmark movement" : "Movement"}
-          </p>
-          <h1 className="mt-2 text-2xl font-bold text-white">
-            {movement.name}
-          </h1>
-          {movement.cue && (
-            <p className="mt-2 text-sm italic text-[#b8a060]">{movement.cue}</p>
-          )}
-          <MuscleGroupStrip
-            branchId={branchId}
-            muscles={movement.muscles}
-            className="mt-4"
-          />
-
-          <div className="mt-5 grid grid-cols-2 gap-2">
-            <div className="rounded-xl border border-[#2a2000] bg-[#0a0700] p-3">
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-[#8a7040]">
-                Sets
-              </p>
-              <p className="mt-1 text-lg font-bold text-white">
-                {prescribedSets} sets
-              </p>
-              <p className="mt-0.5 text-xs leading-snug text-[#b8a060]">
-                {PRESCRIPTION_DEFAULTS.effort === "near-failure"
-                  ? `near failure · ${PRESCRIPTION_DEFAULTS.repsInReserve} ${
-                      PRESCRIPTION_DEFAULTS.repsInReserve === 1
-                        ? "rep"
-                        : "reps"
-                    } in reserve (RIR)`
-                  : "to technical failure"}
-              </p>
-            </div>
-            <div className="rounded-xl border border-[#2a2000] bg-[#0a0700] p-3">
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-[#8a7040]">
-                Rest
-              </p>
-              <p className="mt-1 text-lg font-bold text-white">
-                {PRESCRIPTION_DEFAULTS.restSeconds}s
-              </p>
-            </div>
-          </div>
-
-          <p className="mt-3 text-xs text-[#8a7040]">
-            {isHold
-              ? `Hold ${holdTargetLabel}. The timer keeps counting until you stop the set.`
-              : "Do the set, then log it — adjust the count if you did more or less."}
-          </p>
-        </section>
-
+        {/* Set controls come before the video and reference card. This keeps
+            every set action (and the adjusted-reps field) in the upper,
+            keyboard-safe part of the screen instead of below the fold. */}
         {restRemaining !== null ? (
           <section className="mt-5 rounded-2xl border border-[#263241] bg-[#0b1018] p-5 text-center">
             <p className="sr-only" aria-live="polite" aria-atomic="true">
@@ -605,7 +555,17 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
               </p>
             </div>
             {isAdjustingReps ? (
-              <>
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (
+                    Number.isInteger(Number(adjustedReps)) &&
+                    Number(adjustedReps) >= 1
+                  ) {
+                    logAdjustedRepSet();
+                  }
+                }}
+              >
                 <label className="block text-left">
                   <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
                     Actual reps completed
@@ -615,19 +575,19 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
                     min="1"
                     step="1"
                     inputMode="numeric"
+                    enterKeyHint="done"
                     value={adjustedReps}
                     onChange={(event) => setAdjustedReps(event.target.value)}
                     className="w-full rounded-xl border border-[#3d3000] bg-[#1a1400] px-3 py-3 text-lg text-white focus:border-[#D4AF37] focus:outline-none"
                   />
                 </label>
                 <button
-                  type="button"
-                  onClick={logAdjustedRepSet}
+                  type="submit"
                   disabled={
                     !Number.isInteger(Number(adjustedReps)) ||
                     Number(adjustedReps) < 1
                   }
-                  className="w-full rounded-xl bg-[#D4AF37] py-3.5 font-semibold text-black disabled:bg-[#1a1400] disabled:text-[#5a4a20]"
+                  className="mt-3 w-full rounded-xl bg-[#D4AF37] py-3.5 font-semibold text-black disabled:bg-[#1a1400] disabled:text-[#5a4a20]"
                 >
                   {adjustedReps
                     ? `Log ${adjustedReps} ${Number(adjustedReps) === 1 ? "rep" : "reps"}`
@@ -636,11 +596,11 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
                 <button
                   type="button"
                   onClick={() => setIsAdjustingReps(false)}
-                  className="w-full rounded-xl py-2 text-sm font-semibold text-[#b8a060]"
+                  className="mt-2 w-full rounded-xl py-2 text-sm font-semibold text-[#b8a060]"
                 >
                   Cancel adjustment
                 </button>
-              </>
+              </form>
             ) : (
               <>
                 <button
@@ -661,6 +621,60 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
             )}
           </section>
         )}
+
+        <VideoPanel title={movement.name} media={movement.media} />
+
+        <section className="mt-4 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-5">
+          <p className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
+            {movement.benchmark ? "Benchmark movement" : "Movement"}
+          </p>
+          <h1 className="mt-2 text-2xl font-bold text-white">
+            {movement.name}
+          </h1>
+          {movement.cue && (
+            <p className="mt-2 text-sm italic text-[#b8a060]">{movement.cue}</p>
+          )}
+          <MuscleGroupStrip
+            branchId={branchId}
+            muscles={movement.muscles}
+            className="mt-4"
+          />
+
+          <div className="mt-5 grid grid-cols-2 gap-2">
+            <div className="rounded-xl border border-[#2a2000] bg-[#0a0700] p-3">
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-[#8a7040]">
+                Sets
+              </p>
+              <p className="mt-1 text-lg font-bold text-white">
+                {prescribedSets} sets
+              </p>
+              <p className="mt-0.5 text-xs leading-snug text-[#b8a060]">
+                {PRESCRIPTION_DEFAULTS.effort === "near-failure"
+                  ? `near failure · ${PRESCRIPTION_DEFAULTS.repsInReserve} ${
+                      PRESCRIPTION_DEFAULTS.repsInReserve === 1
+                        ? "rep"
+                        : "reps"
+                    } in reserve (RIR)`
+                  : "to technical failure"}
+              </p>
+            </div>
+            <div className="rounded-xl border border-[#2a2000] bg-[#0a0700] p-3">
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-[#8a7040]">
+                Rest
+              </p>
+              <p className="mt-1 text-lg font-bold text-white">
+                {PRESCRIPTION_DEFAULTS.restSeconds}s
+              </p>
+            </div>
+          </div>
+
+          <p className="mt-3 text-xs text-[#8a7040]">
+            {isHold
+              ? `Hold ${holdTargetLabel}. The timer keeps counting until you stop the set.`
+              : "Do the set, then log it — adjust the count if you did more or less."}
+          </p>
+        </section>
+
       </main>
     </div>
   );

@@ -71,7 +71,7 @@ export default function SkillPracticeScreen({ path, step, onClose, onLog }) {
   }
 
   return (
-    <div className="fixed inset-0 z-60 overflow-y-auto bg-[#050400] px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))]">
+    <div className="fixed inset-0 z-60 overflow-y-auto bg-[#050400] px-5 pb-[calc(var(--keyboard-reserve)+2rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))]">
       <main className="mx-auto max-w-lg">
         <header className="flex items-center justify-between gap-3">
           <div>
@@ -92,40 +92,8 @@ export default function SkillPracticeScreen({ path, step, onClose, onLog }) {
           </button>
         </header>
 
-        <VideoPanel title={step.name} media={step.media} />
-
-        <section className="mt-3 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-5">
-          <p className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
-            {isHold ? "Hold practice" : "Rep practice"}
-          </p>
-          <h1 className="mt-2 text-2xl font-bold text-white">{step.name}</h1>
-          <p className="mt-3 text-sm leading-relaxed text-[#b8a060]">
-            {step.cue}
-          </p>
-          <MuscleGroupStrip muscles={step.muscles} className="mt-4" />
-        </section>
-
-        {asArray(step?.regressions).length > 0 && (
-          <section className="mt-4 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-5">
-            <p className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
-              Make it easier
-            </p>
-            <ul className="mt-3 space-y-2">
-              {asArray(step.regressions).map((regression) => (
-                <li
-                  key={regression}
-                  className="flex gap-2 text-sm leading-relaxed text-[#b8a060]"
-                >
-                  <span className="text-[#D4AF37]" aria-hidden="true">
-                    ·
-                  </span>
-                  {regression}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
+        {/* Practice entry comes first so the field sits in the keyboard-safe
+            top area; reference material follows below it. */}
         <form
           onSubmit={submitPractice}
           className="mt-4 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-5"
@@ -171,6 +139,7 @@ export default function SkillPracticeScreen({ path, step, onClose, onLog }) {
             <input
               type="number"
               inputMode="numeric"
+              enterKeyHint="done"
               min="1"
               step="1"
               required
@@ -190,6 +159,41 @@ export default function SkillPracticeScreen({ path, step, onClose, onLog }) {
             Log practice set
           </button>
         </form>
+
+        <VideoPanel title={step.name} media={step.media} />
+
+        <section className="mt-3 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-5">
+          <p className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
+            {isHold ? "Hold practice" : "Rep practice"}
+          </p>
+          <h1 className="mt-2 text-2xl font-bold text-white">{step.name}</h1>
+          <p className="mt-3 text-sm leading-relaxed text-[#b8a060]">
+            {step.cue}
+          </p>
+          <MuscleGroupStrip muscles={step.muscles} className="mt-4" />
+        </section>
+
+        {asArray(step?.regressions).length > 0 && (
+          <section className="mt-4 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-5">
+            <p className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
+              Make it easier
+            </p>
+            <ul className="mt-3 space-y-2">
+              {asArray(step.regressions).map((regression) => (
+                <li
+                  key={regression}
+                  className="flex gap-2 text-sm leading-relaxed text-[#b8a060]"
+                >
+                  <span className="text-[#D4AF37]" aria-hidden="true">
+                    ·
+                  </span>
+                  {regression}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
       </main>
     </div>
   );
