@@ -11,7 +11,8 @@
   "dependencies": {
     "@mjcdev/react-body-highlighter": "^0.0.4",
     "allprofanity": "^2.4.0",
-    "next": "16.3.6",
+    "geist": "^1.10.0",
+    "next": "^16.5.3",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "zustand": "^5.0.15"
@@ -19,7 +20,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "eslint": "^9",
-    "eslint-config-next": "16.3.6",
+    "eslint-config-next": "^16.5.3",
     "tailwindcss": "^4"
   }
 }

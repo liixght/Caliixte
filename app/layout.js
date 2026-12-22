@@ -1,20 +1,11 @@
-import { Geist, Geist_Mono } from "next/font/google";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 import { APP_NAME, APP_TAGLINE, APP_THEME_COLOR } from "@/config";
 import TabBar from "@/components/TabBar";
 import OnboardingGate from "@/components/OnboardingGate";
 import SessionExitGuard from "@/components/SessionExitGuard";
 import ReminderManager from "@/components/ReminderManager";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata = {
   title: APP_NAME,
@@ -41,7 +32,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${GeistSans.variable} ${GeistMono.variable} antialiased`}
       >
         <OnboardingGate>
           <SessionExitGuard>
