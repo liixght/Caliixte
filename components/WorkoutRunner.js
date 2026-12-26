@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { BRANCHES } from "@/data/branches";
 import { createId } from "@/lib/id";
 import {
@@ -48,6 +54,8 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
   const [setsLogged, setSetsLogged] = useState(0);
   const [finished, setFinished] = useState(false);
   const notesRef = useRef(null);
+  const runnerRef = useRef(null);
+  const adjustedRepsInputRef = useRef(null);
   const { registerSession, requestExit, completeSession } =
     useSessionExitGuard();
 
@@ -193,6 +201,11 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
     setIsAdjustingReps(true);
   }
 
+  function cancelRepAdjustment() {
+    setIsAdjustingReps(false);
+    setAdjustedReps("");
+  }
+
   function logAdjustedRepSet() {
     const reps = Number(adjustedReps);
     if (!Number.isInteger(reps) || reps < 1) return;
@@ -216,6 +229,19 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
     if (!finished) return;
     playCelebrationSound();
   }, [finished]);
+
+  // Opening the adjusted-reps panel above the demo moves the focused field
+  // out of the lower card. Bring the runner back to the top so the field and
+  // its Log action sit above the software keyboard, even if the user tapped
+  // the trigger after scrolling down the set card.
+  useLayoutEffect(() => {
+    if (!isAdjustingReps) return;
+    if (runnerRef.current) runnerRef.current.scrollTop = 0;
+    const input = adjustedRepsInputRef.current;
+    if (!input) return;
+    input.focus({ preventScroll: true });
+    input.select();
+  }, [isAdjustingReps]);
 
   useEffect(() => {
     if (!finished) return;
@@ -355,7 +381,10 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 z-60 overflow-y-auto bg-[#050400] px-5 pb-[calc(var(--keyboard-reserve)+2rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))]">
+    <div
+      ref={runnerRef}
+      className="fixed inset-0 z-60 overflow-y-auto bg-[#050400] px-5 pb-[calc(var(--keyboard-reserve)+2rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))]"
+    >
       <main className="mx-auto max-w-lg">
         <header className="flex items-center justify-between gap-3">
           <div>
@@ -386,9 +415,73 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
           />
         </div>
 
-        {/* Set controls come before the video and reference card. This keeps
-            every set action (and the adjusted-reps field) in the upper,
-            keyboard-safe part of the screen instead of below the fold. */}
+        {/* The demonstration leads the normal and rest views. Adjusting reps
+            opens a compact entry panel above it so the field and its action
+            stay in the keyboard-safe top area. */}
+        {isAdjustingReps && (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (
+                Number.isInteger(Number(adjustedReps)) &&
+                Number(adjustedReps) >= 1
+              ) {
+                logAdjustedRepSet();
+              }
+            }}
+            className="mt-4 rounded-2xl border border-[#D4AF37]/50 bg-[#0d0900] p-4"
+          >
+            <div className="flex items-baseline justify-between gap-3">
+              <label
+                htmlFor="adjusted-reps"
+                className="text-xs font-semibold uppercase tracking-widest text-[#D4AF37]"
+              >
+                Actual reps completed
+              </label>
+              <span className="shrink-0 text-xs text-[#8a7040]">
+                Set {setNumber} of {prescribedSets}
+              </span>
+            </div>
+            <input
+              ref={adjustedRepsInputRef}
+              id="adjusted-reps"
+              type="number"
+              min="1"
+              step="1"
+              inputMode="numeric"
+              enterKeyHint="done"
+              value={adjustedReps}
+              onChange={(event) => setAdjustedReps(event.target.value)}
+              className="mt-2 w-full rounded-xl border border-[#3d3000] bg-[#1a1400] px-3 py-3 text-lg text-white focus:border-[#D4AF37] focus:outline-none"
+            />
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                onClick={cancelRepAdjustment}
+                className="rounded-xl border border-[#3d3000] px-4 py-3 text-sm font-semibold text-[#b8a060] active:bg-[#1a1400]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  !Number.isInteger(Number(adjustedReps)) ||
+                  Number(adjustedReps) < 1
+                }
+                className="flex-1 rounded-xl bg-[#D4AF37] py-3 font-semibold text-black disabled:bg-[#1a1400] disabled:text-[#5a4a20]"
+              >
+                {adjustedReps
+                  ? `Log ${adjustedReps} ${Number(adjustedReps) === 1 ? "rep" : "reps"}`
+                  : "Log actual reps"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        <div className="mt-4">
+          <VideoPanel title={movement.name} media={movement.media} />
+        </div>
+
         {restRemaining !== null ? (
           <section className="mt-5 rounded-2xl border border-[#263241] bg-[#0b1018] p-5 text-center">
             <p className="sr-only" aria-live="polite" aria-atomic="true">
@@ -554,54 +647,7 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
                 {repTargetLabel}
               </p>
             </div>
-            {isAdjustingReps ? (
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (
-                    Number.isInteger(Number(adjustedReps)) &&
-                    Number(adjustedReps) >= 1
-                  ) {
-                    logAdjustedRepSet();
-                  }
-                }}
-              >
-                <label className="block text-left">
-                  <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
-                    Actual reps completed
-                  </span>
-                  <input
-                    type="number"
-                    min="1"
-                    step="1"
-                    inputMode="numeric"
-                    enterKeyHint="done"
-                    value={adjustedReps}
-                    onChange={(event) => setAdjustedReps(event.target.value)}
-                    className="w-full rounded-xl border border-[#3d3000] bg-[#1a1400] px-3 py-3 text-lg text-white focus:border-[#D4AF37] focus:outline-none"
-                  />
-                </label>
-                <button
-                  type="submit"
-                  disabled={
-                    !Number.isInteger(Number(adjustedReps)) ||
-                    Number(adjustedReps) < 1
-                  }
-                  className="mt-3 w-full rounded-xl bg-[#D4AF37] py-3.5 font-semibold text-black disabled:bg-[#1a1400] disabled:text-[#5a4a20]"
-                >
-                  {adjustedReps
-                    ? `Log ${adjustedReps} ${Number(adjustedReps) === 1 ? "rep" : "reps"}`
-                    : "Log actual reps"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsAdjustingReps(false)}
-                  className="mt-2 w-full rounded-xl py-2 text-sm font-semibold text-[#b8a060]"
-                >
-                  Cancel adjustment
-                </button>
-              </form>
-            ) : (
+            {!isAdjustingReps && (
               <>
                 <button
                   type="button"
@@ -621,8 +667,6 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
             )}
           </section>
         )}
-
-        <VideoPanel title={movement.name} media={movement.media} />
 
         <section className="mt-4 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-5">
           <p className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
