@@ -18,6 +18,18 @@ test("service worker has navigation, static asset, activation, and notification 
   assert.match(source, /self\.clients\.claim/);
   assert.match(source, /notificationclick/);
   assert.match(source, /SKIP_WAITING/);
+  for (const route of ["/skills", "/fitness", "/profile", "/progression"]) {
+    assert.match(source, new RegExp(`\\"${route}\\"`));
+  }
+});
+
+test("offline banner is informative and does not force navigation", () => {
+  const source = fs.readFileSync(new URL("../components/OfflineStatusBanner.js", import.meta.url), "utf8");
+  assert.match(source, /Currently offline/);
+  assert.match(source, /Go online to refresh/);
+  assert.match(source, /addEventListener\("offline"/);
+  assert.match(source, /addEventListener\("online"/);
+  assert.doesNotMatch(source, /location\.reload/);
 });
 
 test("in-app update banner requires explicit activation", () => {

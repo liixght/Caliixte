@@ -356,7 +356,7 @@ export default function BottomSheet({
         </footer>
       </div>
       {undoReceipt && (
-        <UndoToast message="Deleted." onUndo={undoDelete} elevated />
+        <UndoToast message="Deleted." onUndo={undoDelete} />
       )}
     </div>
   );

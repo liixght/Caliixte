@@ -5,7 +5,6 @@
 export default function UndoToast({
   message = "Logged.",
   onUndo,
-  elevated = false,
 }) {
   if (!onUndo) return null;
   return (
@@ -13,11 +12,7 @@ export default function UndoToast({
       role="status"
       aria-live="polite"
       data-undo-toast
-      className={`fixed left-1/2 z-[90] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 rounded-full border border-[#D4AF37]/50 bg-[#1a1400] py-1 pl-4 pr-1 text-sm font-semibold text-white shadow-[0_12px_36px_rgba(0,0,0,0.65)] ${
-        elevated
-          ? "bottom-[calc(6.5rem+env(safe-area-inset-bottom))]"
-          : "bottom-[calc(var(--keyboard-reserve)+1rem+env(safe-area-inset-bottom))]"
-      }`}
+      className="fixed left-1/2 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-[90] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 rounded-full border border-[#D4AF37]/50 bg-[#1a1400] py-1 pl-4 pr-1 text-sm font-semibold text-white shadow-[0_12px_36px_rgba(0,0,0,0.65)]"
     >
       <span>{message}</span>
       <button

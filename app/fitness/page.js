@@ -969,7 +969,6 @@ export default function FitnessPage() {
         <UndoToast
           message={undoReceipt.message}
           onUndo={undoRunChange}
-          elevated
         />
       )}
     </main>

@@ -1,6 +1,10 @@
 const CACHE_NAME = "caliixte-shell-v1";
 const APP_SHELL = [
   "/",
+  "/skills",
+  "/fitness",
+  "/profile",
+  "/progression",
   "/manifest.webmanifest",
   "/icons/icon-192.png",
   "/icons/icon-512.png",

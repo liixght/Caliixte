@@ -270,7 +270,9 @@ export default function SkillsScreen() {
             </div>
             <p className="mt-3 text-xs leading-relaxed text-[#8a7040]">
               Practice logs show what you have trained. Mark a step achieved
-              when you are ready; the roadmap never locks later steps.
+              when you are ready; the roadmap never locks later steps. To review
+              or undo history, scroll to a step&apos;s “Last 5 entries”; linked
+              strength sets appear there too.
             </p>
           </section>
 
@@ -493,7 +495,6 @@ export default function SkillsScreen() {
           <UndoToast
             message={undoReceipt.message}
             onUndo={undoLastChange}
-            elevated
           />
         )}
       </>
@@ -652,7 +653,6 @@ export default function SkillsScreen() {
         <UndoToast
           message={undoReceipt.message}
           onUndo={undoLastChange}
-          elevated
         />
       )}
     </>

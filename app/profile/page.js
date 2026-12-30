@@ -122,6 +122,13 @@ export default function ProfileScreen() {
       ),
     [activityCollections, trainingSplit],
   );
+  const recentWorkouts = useMemo(
+    () =>
+      [...visible.workouts]
+        .sort((a, b) => String(b?.completedAt ?? b?.createdAt ?? "").localeCompare(String(a?.completedAt ?? a?.createdAt ?? "")))
+        .slice(0, 5),
+    [visible.workouts],
+  );
 
   const heat = useMemo(() => {
     const tiers = {};
@@ -202,7 +209,7 @@ export default function ProfileScreen() {
               setSettingsScreen(false);
               setResetTapCount(0);
             }}
-            aria-label="Back to My Progress"
+            aria-label="Back to Profile"
             className="rounded-full border border-[#2a2000] px-3 py-2 text-sm font-semibold text-[#D4AF37]"
           >
             ‹ Back
@@ -493,7 +500,7 @@ export default function ProfileScreen() {
     <main className="mx-auto max-w-lg px-5 pb-32 pt-[calc(1.5rem+env(safe-area-inset-top))]">
       <header className="flex items-center justify-between">
         <BrandMark size={40} />
-        <h1 className="text-lg font-semibold text-white">My Progress</h1>
+        <h1 className="text-lg font-semibold text-white">Profile</h1>
         <button
           type="button"
           aria-label="Settings"
@@ -799,6 +806,48 @@ export default function ProfileScreen() {
             );
           })}
         </ul>
+      </section>
+
+      <section
+        className="mt-6 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4"
+        aria-label="Recent completed workouts"
+      >
+        <h2 className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
+          Recent workouts
+        </h2>
+        <p className="mt-1 text-xs text-[#8a7040]">
+          Saved workout notes appear with each completed session.
+        </p>
+        {recentWorkouts.length ? (
+          <ul className="mt-3 divide-y divide-[#2a2000]">
+            {recentWorkouts.map((workout) => (
+              <li key={workout.id} className="py-3">
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="font-semibold text-white">
+                    {BRANCHES[workout.branchId]?.name ?? workout.branchId} · Phase {workout.phase}
+                  </p>
+                  <time className="shrink-0 text-xs text-[#8a7040]" dateTime={workout.completedAt}>
+                    {new Date(workout.completedAt).toLocaleDateString()}
+                  </time>
+                </div>
+                <p className="mt-1 text-xs text-[#8a7040]">
+                  {workout.setCount} {workout.setCount === 1 ? "set" : "sets"} logged
+                </p>
+                {workout.notes ? (
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[#b8a060]">
+                    {workout.notes}
+                  </p>
+                ) : (
+                  <p className="mt-2 text-xs italic text-[#8a7040]">No notes added.</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-3 rounded-xl border border-[#2a2000] bg-[#0a0700] p-3 text-sm text-[#8a7040]">
+            Completed workouts and notes will appear here.
+          </p>
+        )}
       </section>
     </main>
   );
