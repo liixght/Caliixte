@@ -22,7 +22,7 @@ export default function OfflineStatusBanner() {
     <aside
       role="status"
       aria-live="polite"
-      className="mx-auto max-w-lg border-b border-amber-700/40 bg-amber-950/35 px-4 py-2 text-center text-xs font-medium text-amber-100"
+      className="relative z-[55] mx-auto max-w-lg border-b border-amber-700/40 bg-amber-950/35 px-4 py-2 text-center text-xs font-medium text-amber-100"
     >
       Currently offline. Go online to refresh new content.
     </aside>

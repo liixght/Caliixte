@@ -28,6 +28,7 @@ test("offline banner is informative and does not force navigation", () => {
   const source = fs.readFileSync(new URL("../components/OfflineStatusBanner.js", import.meta.url), "utf8");
   assert.match(source, /Currently offline/);
   assert.match(source, /Go online to refresh/);
+  assert.match(source, /relative z-\[55\]/);
   assert.match(source, /addEventListener\("offline"/);
   assert.match(source, /addEventListener\("online"/);
   assert.doesNotMatch(source, /location\.reload/);
