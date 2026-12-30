@@ -12,7 +12,7 @@ export default function UndoToast({
       role="status"
       aria-live="polite"
       data-undo-toast
-      className="fixed left-1/2 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-[90] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 rounded-full border border-[#D4AF37]/50 bg-[#1a1400] py-1 pl-4 pr-1 text-sm font-semibold text-white shadow-[0_12px_36px_rgba(0,0,0,0.65)]"
+      className="fixed left-1/2 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-[90] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 rounded-full border border-[#D4AF37]/50 bg-[#1a1400] py-1 pl-4 pr-1 text-sm font-semibold text-white shadow-[0_12px_36px_rgba(0,0,0,0.65)]"
     >
       <span>{message}</span>
       <button

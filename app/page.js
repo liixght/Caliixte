@@ -46,6 +46,7 @@ export default function HomeScreen() {
     document.addEventListener("visibilitychange", refresh);
     return () => document.removeEventListener("visibilitychange", refresh);
   }, []);
+
   const branch = BRANCHES[branchId];
   const phases = asArray(branch?.phases);
 
@@ -57,6 +58,12 @@ export default function HomeScreen() {
   const persistedActiveWorkout = useSessionStore((s) => s.activeWorkout);
   const discardActiveWorkout = useSessionStore((s) => s.discardActiveWorkout);
   const { requestConfirmation } = useSessionExitGuard();
+
+  useEffect(() => {
+    if (!persistedActiveWorkout?.startedAt) return undefined;
+    const timer = window.setTimeout(() => setHomeNowMs(Date.now()), 0);
+    return () => window.clearTimeout(timer);
+  }, [persistedActiveWorkout?.startedAt]);
   const sets = visible.sets;
   const focusEvents = visible.focusEvents;
   const progressionOptions = useMemo(
