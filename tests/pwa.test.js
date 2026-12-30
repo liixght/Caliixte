@@ -13,6 +13,7 @@ test("PWA manifest metadata and maskable icon are complete", () => {
 
 test("service worker has navigation, static asset, activation, and notification handling", () => {
   const source = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
+  assert.match(source, /const CACHE_NAME = "caliixte-shell-v2"/);
   assert.match(source, /request\.mode === "navigate"/);
   assert.match(source, /url\.pathname\.startsWith\("\/_next\/static\/"\)/);
   assert.match(source, /self\.clients\.claim/);
