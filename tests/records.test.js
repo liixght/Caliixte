@@ -464,6 +464,36 @@ test("25. activeWorkout serializes and restores exercise, set, and side", () => 
   );
 });
 
+test("ending an active workout clears only its resumable state and preserves logged sets", () => {
+  const store = useSessionStore;
+  const keepSet = sampleSet({ id: "set-kept-after-end" });
+  store.setState({
+    sets: [keepSet],
+    workouts: [],
+    skillSets: [],
+    skillStepEvents: [],
+    runs: [],
+    focusEvents: [],
+    resetEvents: [],
+    activeRun: null,
+    activeWorkout: null,
+  });
+  store.getState().startActiveWorkout({
+    workoutId: "workout-abandoned",
+    branchId: "push",
+    phase: 1,
+    exerciseIndex: 1,
+    setNumber: 2,
+    setsLogged: 1,
+  });
+
+  assert.ok(store.getState().activeWorkout);
+  store.getState().discardActiveWorkout();
+  assert.equal(store.getState().activeWorkout, null);
+  assert.deepEqual(store.getState().sets, [keepSet]);
+  assert.equal(store.getState().workouts.length, 0);
+});
+
 test("21. soft delete keeps log length unchanged and sets one tombstone", () => {
   const records = [
     sampleSet({ id: "set-a" }),

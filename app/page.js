@@ -16,6 +16,7 @@ import BottomSheet from "@/components/BottomSheet";
 import BrandMark from "@/components/BrandMark";
 import WorkoutRunner from "@/components/WorkoutRunner";
 import PosterBackground from "@/components/PosterBackground";
+import { useSessionExitGuard } from "@/components/SessionExitGuard";
 
 import { useAthleteStore } from "@/store/useAthleteStore";
 import { useVisibleSession } from "@/lib/useVisibleSession";
@@ -55,6 +56,7 @@ export default function HomeScreen() {
   const visible = useVisibleSession();
   const persistedActiveWorkout = useSessionStore((s) => s.activeWorkout);
   const discardActiveWorkout = useSessionStore((s) => s.discardActiveWorkout);
+  const { requestConfirmation } = useSessionExitGuard();
   const sets = visible.sets;
   const focusEvents = visible.focusEvents;
   const progressionOptions = useMemo(
@@ -286,7 +288,7 @@ export default function HomeScreen() {
         {resumableWorkout && (
           <section
             data-resume-workout
-            className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-[#D4AF37]/50 bg-[#1a1400] p-4"
+            className="mt-4 rounded-2xl border border-[#D4AF37]/50 bg-[#1a1400] p-4"
           >
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-widest text-[#D4AF37]">
@@ -300,19 +302,40 @@ export default function HomeScreen() {
                   : ` · Set ${resumableWorkout.setNumber}`}
               </p>
             </div>
-            <button
-              type="button"
-              data-resume-workout-button
-              onClick={() => {
-                setActiveWorkout({
-                  branchId: resumableWorkout.branchId,
-                  phaseNumber: resumableWorkout.phase,
-                });
-              }}
-              className="shrink-0 rounded-lg bg-[#D4AF37] px-3 py-2 text-xs font-semibold text-black"
-            >
-              Resume
-            </button>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                data-resume-workout-button
+                onClick={() => {
+                  setActiveWorkout({
+                    branchId: resumableWorkout.branchId,
+                    phaseNumber: resumableWorkout.phase,
+                  });
+                }}
+                className="min-h-11 rounded-lg bg-[#D4AF37] px-3 py-2 text-xs font-semibold text-black"
+              >
+                Resume
+              </button>
+              <button
+                type="button"
+                data-end-resumable-workout-button
+                onClick={() =>
+                  requestConfirmation({
+                    eyebrow: "End workout",
+                    title: "End this unfinished workout?",
+                    message:
+                      "The resume card will be removed. Any sets already logged will remain in your history.",
+                    confirmLabel: "End session",
+                    cancelLabel: "Keep workout",
+                    danger: true,
+                    onConfirm: discardActiveWorkout,
+                  })
+                }
+                className="min-h-11 rounded-lg border border-rose-500/60 px-3 py-2 text-xs font-semibold text-rose-200 active:bg-rose-950/50"
+              >
+                End session
+              </button>
+            </div>
           </section>
         )}
 

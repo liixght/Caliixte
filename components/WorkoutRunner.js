@@ -107,13 +107,24 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
         id: workoutId,
         title: finished ? "Workout needs finishing" : "Workout in progress",
         message: finished
-          ? "Your logged sets are saved, but the workout summary and notes aren’t saved until you finish."
+          ? "Your logged sets stay saved. Pausing keeps your workout position, but any unsaved completion notes will be lost if you leave. Ending clears only the unfinished workout."
           : setsLogged > 0
-            ? "Your logged sets will remain saved, but this guided workout won’t be marked complete."
-            : "Leaving now will end this guided workout before it is complete.",
-        confirmLabel: "Exit workout",
+            ? "Pause to keep your place and return later. Ending the session keeps your logged sets but clears this unfinished workout."
+            : "Pause to keep your place, or end the session if you started this workout by mistake.",
+        exitActions: (leaveSession) => [
+          { label: "Continue workout", variant: "primary" },
+          { label: "Pause session", variant: "secondary", onSelect: leaveSession },
+          {
+            label: "End session",
+            variant: "danger",
+            onSelect: () => {
+              discardActiveWorkout();
+              leaveSession?.();
+            },
+          },
+        ],
       }),
-    [finished, registerSession, setsLogged, workoutId],
+    [discardActiveWorkout, finished, registerSession, setsLogged, workoutId],
   );
 
   useEffect(() => {

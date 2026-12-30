@@ -34,22 +34,30 @@ export default function SessionExitGuard({ children }) {
     };
   }, []);
 
+  const makeExitPrompt = useCallback((session, onLeave) => {
+    const actions = typeof session?.exitActions === "function"
+      ? session.exitActions(onLeave)
+      : null;
+    return {
+      eyebrow: "Session in progress",
+      title: session.title,
+      message: session.message,
+      confirmLabel: session.confirmLabel || "Leave session",
+      cancelLabel: "Keep session",
+      onConfirm: onLeave,
+      actions,
+    };
+  }, []);
+
   const requestExit = useCallback(
     (onConfirm) => {
       if (!activeSession) {
         onConfirm?.();
         return;
       }
-      setExitPrompt({
-        eyebrow: "Session in progress",
-        title: activeSession.title,
-        message: activeSession.message,
-        confirmLabel: activeSession.confirmLabel || "Leave session",
-        cancelLabel: "Keep session",
-        onConfirm,
-      });
+      setExitPrompt(makeExitPrompt(activeSession, onConfirm));
     },
-    [activeSession],
+    [activeSession, makeExitPrompt],
   );
 
   const requestConfirmation = useCallback((confirmation) => {
@@ -106,25 +114,25 @@ export default function SessionExitGuard({ children }) {
 
       event.preventDefault();
       const href = `${destination.pathname}${destination.search}${destination.hash}`;
-      setExitPrompt({
-        eyebrow: "Session in progress",
-        title: activeSession.title,
-        message: activeSession.message,
-        confirmLabel: activeSession.confirmLabel || "Leave session",
-        cancelLabel: "Keep session",
-        onConfirm: () => router.push(href),
-      });
+      setExitPrompt(
+        makeExitPrompt(activeSession, () => router.push(href)),
+      );
     }
 
     document.addEventListener("click", guardInternalNavigation, true);
     return () =>
       document.removeEventListener("click", guardInternalNavigation, true);
-  }, [activeSession, pathname, router]);
+  }, [activeSession, makeExitPrompt, pathname, router]);
 
   function confirmExit() {
     const onConfirm = exitPrompt?.onConfirm;
     setExitPrompt(null);
     onConfirm?.();
+  }
+
+  function selectExitAction(action) {
+    setExitPrompt(null);
+    action?.onSelect?.();
   }
 
   return (
@@ -161,26 +169,51 @@ export default function SessionExitGuard({ children }) {
             >
               {exitPrompt.message}
             </p>
-            <div className="mt-5 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setExitPrompt(null)}
-                className="min-h-11 rounded-xl border border-[#3d3000] px-3 py-2 text-sm font-semibold text-[#D4AF37] active:bg-[#1a1400]"
-              >
-                {exitPrompt.cancelLabel}
-              </button>
-              <button
-                type="button"
-                onClick={confirmExit}
-                className={`min-h-11 rounded-xl px-3 py-2 text-sm font-semibold active:opacity-80 ${
-                  exitPrompt.danger
-                    ? "border border-rose-500/70 bg-rose-950 text-rose-100"
-                    : "bg-[#D4AF37] text-black"
-                }`}
-              >
-                {exitPrompt.confirmLabel}
-              </button>
-            </div>
+            {exitPrompt.actions ? (
+              <div className="mt-5 flex flex-col gap-2">
+                {exitPrompt.actions.map((action, index) => (
+                  <div
+                    key={action.label}
+                    className={index === exitPrompt.actions.length - 1 ? "mt-1 border-t border-[#2a2000] pt-3" : ""}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => selectExitAction(action)}
+                      className={`min-h-12 w-full rounded-xl px-4 py-3 text-sm font-semibold active:opacity-80 ${
+                        action.variant === "danger"
+                          ? "border border-rose-500/70 bg-rose-950 text-rose-100"
+                          : action.variant === "secondary"
+                            ? "border border-[#3d3000] text-[#D4AF37] active:bg-[#1a1400]"
+                            : "bg-[#D4AF37] text-black"
+                      }`}
+                    >
+                      {action.label}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="mt-5 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setExitPrompt(null)}
+                  className="min-h-11 rounded-xl border border-[#3d3000] px-3 py-2 text-sm font-semibold text-[#D4AF37] active:bg-[#1a1400]"
+                >
+                  {exitPrompt.cancelLabel}
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmExit}
+                  className={`min-h-11 rounded-xl px-3 py-2 text-sm font-semibold active:opacity-80 ${
+                    exitPrompt.danger
+                      ? "border border-rose-500/70 bg-rose-950 text-rose-100"
+                      : "bg-[#D4AF37] text-black"
+                  }`}
+                >
+                  {exitPrompt.confirmLabel}
+                </button>
+              </div>
+            )}
           </section>
         </div>
       )}
