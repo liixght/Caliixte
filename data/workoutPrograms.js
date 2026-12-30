@@ -1,5 +1,5 @@
-import { BRANCH_ORDER, getMovement } from "@/data/branches";
-import { asArray, reportDataIssue } from "@/lib/dataWarnings";
+import { BRANCH_ORDER, getMovement } from "./branches.js";
+import { asArray, reportDataIssue } from "../lib/dataWarnings.js";
 
 // Editable V1 prescription defaults. The movement catalog remains in branches.js;
 // this file decides what appears in a guided session at each branch phase.

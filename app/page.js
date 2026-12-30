@@ -5,7 +5,8 @@
 // strength branch's 6 phases as a simple vertical ladder. No pan/zoom. Every phase is
 // tappable — highlighting is derived from logged sets, not gating.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { APP_NAME } from "@/config";
 import { BRANCHES, BRANCH_ORDER, PHASE_LABELS } from "@/data/branches";
 import { asArray } from "@/lib/dataWarnings";
@@ -16,24 +17,34 @@ import BrandMark from "@/components/BrandMark";
 import WorkoutRunner from "@/components/WorkoutRunner";
 import PosterBackground from "@/components/PosterBackground";
 
-import { useSessionStore, useHydrated } from "@/store/useSessionStore";
 import { useAthleteStore } from "@/store/useAthleteStore";
+import { useVisibleSession } from "@/lib/useVisibleSession";
+import { useSessionStore } from "@/store/useSessionStore";
 import {
   setsToday,
+  localDay,
   lastSetInPhase,
-  currentPhaseFor,
   branchHasActivity,
-  lastTrained,
   formatSetMetric,
   relativeDay,
 } from "@/lib/progress";
+import { effectiveFocus, focusFlags, phaseState } from "@/lib/progression";
 import { getRestDayMessage } from "@/data/restDayMessages";
 
 export default function HomeScreen() {
   const [branchId, setBranchId] = useState("push");
   const [selected, setSelected] = useState(null); // selected phase overview
   const [activeWorkout, setActiveWorkout] = useState(null);
+  const [showRestBranches, setShowRestBranches] = useState(false);
+  const [homeNowMs, setHomeNowMs] = useState(null);
   const restDayMessage = getRestDayMessage();
+
+  useEffect(() => {
+    const refresh = () => setHomeNowMs(Date.now());
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, []);
   const branch = BRANCHES[branchId];
   const phases = asArray(branch?.phases);
 
@@ -41,14 +52,20 @@ export default function HomeScreen() {
   const goalLabel = getGoalLabel(useAthleteStore((s) => s.goal));
   const trainingSplit = useAthleteStore((s) => s.trainingSplit);
 
-  const hydrated = useHydrated();
+  const visible = useVisibleSession();
+  const persistedActiveWorkout = useSessionStore((s) => s.activeWorkout);
+  const discardActiveWorkout = useSessionStore((s) => s.discardActiveWorkout);
+  const sets = visible.sets;
+  const focusEvents = visible.focusEvents;
+  const progressionOptions = useMemo(
+    () => ({ resetAt: visible.resetAt }),
+    [visible.resetAt],
+  );
   const todaySchedule = useMemo(
     () => getScheduleForDate(trainingSplit),
     [trainingSplit],
   );
   const scheduledBranchIds = todaySchedule.branchIds;
-  const allSets = useSessionStore((s) => s.sets);
-  const sets = useMemo(() => (hydrated ? allSets : []), [hydrated, allSets]);
 
   const today = useMemo(() => setsToday(sets), [sets]);
   const todayBranches = useMemo(
@@ -58,23 +75,107 @@ export default function HomeScreen() {
       ),
     [today],
   );
-  const continueTarget = useMemo(() => lastTrained(sets), [sets]);
-  const currentPhase = currentPhaseFor(sets, branchId);
+  const activeWorkoutAgeMs =
+    persistedActiveWorkout?.startedAt && homeNowMs !== null
+      ? homeNowMs - Date.parse(persistedActiveWorkout.startedAt)
+      : 0;
+  const resumableWorkout =
+    persistedActiveWorkout &&
+    Number.isFinite(activeWorkoutAgeMs) &&
+    activeWorkoutAgeMs >= 0 &&
+    activeWorkoutAgeMs < 6 * 60 * 60 * 1000
+      ? persistedActiveWorkout
+      : null;
+
+  const todayKey = localDay();
+  const doneTodayBranchIds = useMemo(
+    () =>
+      new Set(
+        visible.workouts
+          .filter((workout) => workout.localDay === todayKey)
+          .map((workout) => workout.branchId),
+      ),
+    [visible.workouts, todayKey],
+  );
+
+  // Effective focus and flags are derived fresh from visible records for every
+  // branch. A single set at a higher phase never promotes or clears anything.
+  const branchFocus = Object.fromEntries(
+    BRANCH_ORDER.map((id) => {
+      const focus = effectiveFocus(sets, focusEvents, id, progressionOptions);
+      const flags = focusFlags(sets, focusEvents, id, progressionOptions);
+      return [id, { focus, ...flags }];
+    }),
+  );
 
   function openPhase(targetBranchId, phase) {
     setBranchId(targetBranchId);
     setSelected(phase);
   }
 
-  function onContinue() {
-    if (!continueTarget) return;
-    openPhase(continueTarget.branchId, continueTarget.phase);
-  }
-
   function startPhaseWorkout({ branchId: targetBranchId, phaseNumber }) {
     setBranchId(targetBranchId);
     setSelected(null);
     setActiveWorkout({ branchId: targetBranchId, phaseNumber });
+  }
+
+  function renderBranchStart(id) {
+    const name = BRANCHES[id]?.name ?? id;
+    const info = branchFocus[id];
+    const phaseNumber = info.focus.phase;
+    const doneToday = doneTodayBranchIds.has(id);
+
+    if (doneToday) {
+      return (
+        <div
+          key={id}
+          data-today-done={id}
+          className="rounded-xl border border-[#3d3000] bg-[#1a1400]/60 px-3 py-3"
+        >
+          <span className="block text-xs font-bold uppercase tracking-widest text-[#D4AF37]">
+            ✓ Done today · {name}
+          </span>
+          <span className="mt-0.5 block truncate text-sm font-semibold text-white">
+            Phase {phaseNumber}
+            {info.retraining ? " · Retraining" : ""}
+          </span>
+          <button
+            type="button"
+            data-train-again={id}
+            onClick={() => {
+              setBranchId(id);
+              setActiveWorkout({ branchId: id, phaseNumber });
+            }}
+            className="mt-2 min-h-11 rounded-lg border border-[#3d3000] px-3 py-2 text-xs font-semibold text-[#D4AF37] transition active:bg-[#1a1400]"
+          >
+            Train again
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <button
+        key={id}
+        type="button"
+        data-today-start={id}
+        data-focus-phase={phaseNumber}
+        aria-label={`Start ${name} · Phase ${phaseNumber}${info.retraining ? " · Retraining" : ""}`}
+        onClick={() => {
+          setBranchId(id);
+          setActiveWorkout({ branchId: id, phaseNumber });
+        }}
+        className="rounded-xl bg-[#D4AF37] px-3 py-3 text-left text-black shadow-[0_0_24px_rgba(212,175,55,0.3)] transition active:scale-[0.99]"
+      >
+        <span className="block text-xs font-bold uppercase tracking-widest opacity-70">
+          Start {name}
+        </span>
+        <span className="mt-0.5 block truncate font-semibold">
+          Phase {phaseNumber}
+          {info.retraining ? " · Retraining" : ""}
+        </span>
+      </button>
+    );
   }
 
   const todayLabel = new Date().toLocaleDateString(undefined, {
@@ -153,49 +254,67 @@ export default function HomeScreen() {
                 scheduledBranchIds.length === 1 ? "grid-cols-1" : "grid-cols-2"
               }`}
             >
-              {scheduledBranchIds.map((id) => {
-                const phaseNumber = currentPhaseFor(sets, id);
-                return (
-                  <button
-                    key={id}
-                    onClick={() => {
-                      setBranchId(id);
-                      setActiveWorkout({ branchId: id, phaseNumber });
-                    }}
-                    className="rounded-xl bg-[#D4AF37] px-3 py-3 text-left text-black shadow-[0_0_24px_rgba(212,175,55,0.3)] transition active:scale-[0.99]"
-                  >
-                    <span className="block text-xs font-bold uppercase tracking-widest opacity-70">
-                      Start {BRANCHES[id]?.name ?? id}
-                    </span>
-                    <span className="mt-0.5 block truncate font-semibold">
-                      Phase {phaseNumber}
-                    </span>
-                  </button>
-                );
-              })}
+              {scheduledBranchIds.map((id) => renderBranchStart(id))}
             </div>
           ) : (
-            continueTarget && (
-              <button
-                onClick={onContinue}
-                className="mt-4 flex w-full items-center gap-3 rounded-xl bg-[#D4AF37] px-4 py-3 text-left text-black shadow-[0_0_24px_rgba(212,175,55,0.3)] transition active:scale-[0.99]"
-              >
-                <span className="text-lg leading-none" aria-hidden="true">
-                  ▶
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-xs font-bold uppercase tracking-widest opacity-70">
-                    Repeat last phase workout
-                  </span>
-                  <span className="block truncate font-semibold">
-                    {continueTarget.branch?.name ?? continueTarget.branchId} ·
-                    Phase {continueTarget.phase.phase}
-                  </span>
-                </span>
-              </button>
-            )
+            <div className="mt-4">
+              {!showRestBranches ? (
+                <button
+                  type="button"
+                  onClick={() => setShowRestBranches(true)}
+                  className="rounded-lg border border-[#2a2000] px-3 py-2 text-xs font-semibold text-[#b8a060] transition active:bg-[#1a1400]"
+                >
+                  Train anyway
+                </button>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  {BRANCH_ORDER.map((id) => renderBranchStart(id))}
+                </div>
+              )}
+            </div>
           )}
+          <div className="mt-3 border-t border-[#2a2000] pt-2">
+            <Link
+              href="/progression"
+              className="inline-flex min-h-11 items-center text-xs font-semibold text-[#D4AF37] underline decoration-[#D4AF37]/40 underline-offset-4"
+            >
+              How progression works →
+            </Link>
+          </div>
         </section>
+
+        {resumableWorkout && (
+          <section
+            data-resume-workout
+            className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-[#D4AF37]/50 bg-[#1a1400] p-4"
+          >
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-widest text-[#D4AF37]">
+                Resume workout
+              </p>
+              <p className="mt-1 truncate text-sm font-semibold text-white">
+                {BRANCHES[resumableWorkout.branchId]?.name ?? resumableWorkout.branchId}
+                {" · "}Phase {resumableWorkout.phase}
+                {resumableWorkout.restEndsAt
+                  ? " · Rest timer"
+                  : ` · Set ${resumableWorkout.setNumber}`}
+              </p>
+            </div>
+            <button
+              type="button"
+              data-resume-workout-button
+              onClick={() => {
+                setActiveWorkout({
+                  branchId: resumableWorkout.branchId,
+                  phaseNumber: resumableWorkout.phase,
+                });
+              }}
+              className="shrink-0 rounded-lg bg-[#D4AF37] px-3 py-2 text-xs font-semibold text-black"
+            >
+              Resume
+            </button>
+          </section>
+        )}
 
         {/* Branch switcher */}
         <nav
@@ -227,7 +346,7 @@ export default function HomeScreen() {
                     active ? "text-black/60" : "text-[#5a4a20]"
                   }`}
                 >
-                  {hasActivity ? `P${currentPhaseFor(sets, id)}` : "—"}
+                  {hasActivity ? `P${branchFocus[id].focus.phase}` : "—"}
                 </span>
               </button>
             );
@@ -239,27 +358,30 @@ export default function HomeScreen() {
           {phases.map((p, i) => {
             const isLast = i === phases.length - 1;
             const isSummit = p.phase === 6;
-            const state =
-              p.phase < currentPhase
-                ? "behind"
-                : p.phase === currentPhase
-                  ? "current"
-                  : "ahead";
+            const state = phaseState(
+              sets,
+              focusEvents,
+              branchId,
+              p.phase,
+              progressionOptions,
+            ).state;
+            const isRetraining =
+              state === "focus" && branchFocus[branchId]?.retraining;
             const movements = asArray(p?.movements);
             const benchmark = movements.find((mv) => mv?.benchmark) ?? null;
             const variations = movements.length - 1;
             const last = lastSetInPhase(sets, branchId, p.phase);
 
             const circle = {
-              behind: "border-[#D4AF37]/40 bg-[#0d0900] text-[#8a7040]",
-              current:
+              cleared: "border-[#D4AF37]/40 bg-[#0d0900] text-[#8a7040]",
+              focus:
                 "border-[#D4AF37] bg-[#0d0900] text-[#D4AF37] shadow-[0_0_22px_rgba(212,175,55,0.5)]",
               ahead: "border-[#3d3000] bg-[#0d0900] text-[#b8a060]",
             }[state];
 
             const card = {
-              behind: "border-[#2a2000] bg-[#0d0900]/50",
-              current:
+              cleared: "border-[#2a2000] bg-[#0d0900]/50",
+              focus:
                 "border-[#D4AF37]/60 bg-[#0d0900] shadow-[0_0_24px_rgba(212,175,55,0.18)]",
               ahead: "border-[#2a2000] bg-[#0d0900]/70",
             }[state];
@@ -269,18 +391,23 @@ export default function HomeScreen() {
                 {/* Number + connector */}
                 <div className="flex w-10 shrink-0 flex-col items-center">
                   <span
+                    data-ladder-state={state}
                     className={`flex h-10 w-10 items-center justify-center rounded-full border-2 font-bold ${
-                      isSummit && state !== "current"
+                      isSummit && state !== "focus"
                         ? "border-[#D4AF37]/50 text-[#D4AF37]"
                         : circle
                     }`}
                   >
-                    {isSummit ? "★" : state === "behind" ? "✓" : p.phase}
+                    {isSummit
+                      ? "★"
+                      : state === "cleared"
+                        ? "✓"
+                        : p.phase}
                   </span>
                   {!isLast && (
                     <span
                       className={`my-1 w-px flex-1 ${
-                        state === "behind" ? "bg-[#D4AF37]/30" : "bg-[#2a2000]"
+                        state === "cleared" ? "bg-[#D4AF37]/30" : "bg-[#2a2000]"
                       }`}
                     />
                   )}
@@ -291,13 +418,13 @@ export default function HomeScreen() {
                   onClick={() => setSelected(p)}
                   className={`relative isolate mb-3 flex min-w-0 flex-1 items-center justify-between gap-3 overflow-hidden rounded-2xl border p-4 text-left transition-colors active:bg-[#1a1400] ${card} ${
                     isSummit ? "border-[#D4AF37]/40 py-5" : ""
-                  } ${state === "behind" ? "opacity-75" : ""}`}
+                  } ${state === "cleared" ? "opacity-80" : ""}`}
                 >
                   <PosterBackground media={benchmark?.media} />
                   <span className="relative z-10 min-w-0">
                     <span
                       className={`block text-xs font-semibold uppercase tracking-widest ${
-                        state === "current" || isSummit
+                        state === "focus" || isSummit
                           ? "text-[#D4AF37]"
                           : "text-[#8a7040]"
                       }`}
@@ -305,9 +432,17 @@ export default function HomeScreen() {
                       {isSummit
                         ? "Phase 6 — Skill"
                         : `Phase ${p.phase} — ${PHASE_LABELS[p.phase] ?? "Training"}`}
-                      {state === "current" && !isSummit && (
+                      {state === "focus" && (
                         <span className="ml-2 text-white/70">
                           · You are here
+                        </span>
+                      )}
+                      {isRetraining && (
+                        <span
+                          data-retraining-tag
+                          className="ml-2 rounded-full border border-[#D4AF37]/50 px-2 py-0.5 text-[10px] font-bold text-[#D4AF37]"
+                        >
+                          Retraining
                         </span>
                       )}
                     </span>
@@ -326,7 +461,7 @@ export default function HomeScreen() {
                     </span>
                     <span className="mt-1 block truncate text-xs text-[#8a7040]">
                       {last
-                        ? `Last: ${last.movement?.name ?? "Unknown movement"} · ${formatSetMetric(last.set, last.movement?.mode)} · ${relativeDay(last.set.loggedAt)}`
+                        ? `Last: ${last.movement?.name ?? "Unknown movement"} · ${formatSetMetric(last.set, last.movement?.mode)}${last.set.side ? ` · ${last.set.side}` : ""} · ${relativeDay(last.set.createdAt ?? last.set.loggedAt)}`
                         : "Not started"}
                     </span>
                   </span>

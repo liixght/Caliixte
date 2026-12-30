@@ -120,6 +120,11 @@ body {
     -ms-overflow-style: none;
 }
 
+:where(button, a, input, textarea, select, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid var(--app-accent);
+    outline-offset: 3px;
+}
+
 *::-webkit-scrollbar {
     display: none;
 }
@@ -473,6 +478,17 @@ h3 {
 @media (prefers-reduced-motion: no-preference) {
     .liquid-nav-link[aria-current="page"] .liquid-nav-icon {
         animation: nav-icon-bounce 520ms cubic-bezier(0.22, 1.35, 0.55, 1);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
     }
 }
 

@@ -1,5 +1,5 @@
-import { BRANCH_MUSCLES } from "./muscles";
-import { asArray, reportDataIssue } from "@/lib/dataWarnings";
+import { BRANCH_MUSCLES } from "./muscles.js";
+import { asArray, reportDataIssue } from "../lib/dataWarnings.js";
 
 const PLANCHE_SOURCE = {
   title: "Bodyweight Fitness — Planche progression",
@@ -173,6 +173,7 @@ export const SKILL_STEPS = {
     media: EMPTY_MEDIA,
     name: "One-leg elbow lever",
     mode: "hold",
+    perSide: true,
     cue: "Extend one leg at a time while keeping your balance controlled.",
     regressions: [
       "Return to a straddle elbow lever with both legs bent.",
@@ -444,6 +445,7 @@ export const SKILL_STEPS = {
     media: EMPTY_MEDIA,
     name: "One-leg planche",
     mode: "hold",
+    perSide: true,
     cue: "Extend one leg fully back while keeping the other knee tucked.",
     regressions: ["Alternate leg extension for short holds."],
     linkedMovementIds: [],
@@ -526,6 +528,7 @@ export const SKILL_STEPS = {
     media: EMPTY_MEDIA,
     name: "Box Pistol Squat",
     mode: "reps",
+    perSide: true,
     cue: "Squat down on one leg to sit lightly on a sturdy box or bench, then drive back up through your heel.",
     regressions: [
       "Increase box height to reduce depth requirement.",
@@ -539,6 +542,7 @@ export const SKILL_STEPS = {
     media: EMPTY_MEDIA,
     name: "Assisted Pistol Squat",
     mode: "reps",
+    perSide: true,
     cue: "Hold a pole, TRX, or sturdy frame for light upper-body support while descending into a single-leg squat.",
     regressions: [
       "Use more hand assistance on the way up.",
@@ -552,6 +556,7 @@ export const SKILL_STEPS = {
     media: EMPTY_MEDIA,
     name: "Elevated Pistol Squat",
     mode: "reps",
+    perSide: true,
     cue: "Stand on a box or ledge so your non-working leg can drop slightly below the surface, reducing mobility demands.",
     regressions: ["Hold a light counterweight (2-5kg) in front of your chest for balance."],
     linkedMovementIds: ["legs-elevated-pistol"],
@@ -562,6 +567,7 @@ export const SKILL_STEPS = {
     media: EMPTY_MEDIA,
     name: "Pistol Squat Negative",
     mode: "reps",
+    perSide: true,
     cue: "Lower down on one leg under strict control for 3-5 seconds to the bottom, then stand up using both legs.",
     regressions: [
       "Lower down onto a low box.",
@@ -578,6 +584,7 @@ export const SKILL_STEPS = {
     },
     name: "Full Pistol Squat",
     mode: "reps",
+    perSide: true,
     cue: "Lower into a full single-leg squat with your opposite leg extended straight ahead, then drive back to standing.",
     regressions: [
       "Elevate your heel slightly on a small plate to assist ankle dorsiflexion.",

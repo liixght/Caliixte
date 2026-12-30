@@ -1,9 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   PHASE_LABELS,
   PHASE_DESCRIPTIONS,
+  getBenchmark,
+  getMovement,
   getRequirement,
   formatTarget,
 } from "@/data/branches";
@@ -12,8 +14,13 @@ import {
   PRESCRIPTION_DEFAULTS,
 } from "@/data/workoutPrograms";
 import { asArray } from "@/lib/dataWarnings";
+import { formatSetMetric, recentSetsInPhase, relativeDay } from "@/lib/progress";
+import { effectiveFocus, phaseState } from "@/lib/progression";
+import { useVisibleSession } from "@/lib/useVisibleSession";
+import { useSessionStore } from "@/store/useSessionStore";
 import { MuscleGroupStrip } from "@/components/MuscleGroupStrip";
 import PosterBackground from "@/components/PosterBackground";
+import UndoToast from "@/components/UndoToast";
 
 const PARTIAL_HEIGHT = 520;
 
@@ -26,7 +33,12 @@ export default function BottomSheet({
   const [snap, setSnap] = useState("partial");
   const [dragOffset, setDragOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
+  const [undoReceipt, setUndoReceipt] = useState(null);
   const startY = useRef(0);
+  const visible = useVisibleSession();
+  const removeSet = useSessionStore((state) => state.removeSet);
+  const restoreSet = useSessionStore((state) => state.restoreSet);
+  const setFocusPhase = useSessionStore((state) => state.setFocusPhase);
 
   const exercises = getWorkoutForPhase(branch?.id, phase?.phase);
   const sheetHeight =
@@ -37,6 +49,53 @@ export default function BottomSheet({
   const footerClearance = `calc(${footerHeight} + 1.5rem)`;
   const benchmark = asArray(phase?.movements).find((mv) => mv?.benchmark) ?? null;
   const requirement = getRequirement(branch?.id, phase?.phase);
+  const progressionOptions = { resetAt: visible.resetAt };
+  const focus = effectiveFocus(
+    visible.sets,
+    visible.focusEvents,
+    branch?.id,
+    progressionOptions,
+  );
+  const isCurrentFocus = focus.phase === phase?.phase;
+  const phaseStatus = phaseState(
+    visible.sets,
+    visible.focusEvents,
+    branch?.id,
+    phase?.phase,
+    progressionOptions,
+  );
+  // Newest five visible sets for this exact branch and phase.
+  const phaseEntries = recentSetsInPhase(
+    visible.sets,
+    branch?.id,
+    phase?.phase,
+    5,
+  );
+
+  useEffect(() => {
+    if (!undoReceipt) return undefined;
+    const receiptId = undoReceipt.id;
+    const timer = window.setTimeout(() => {
+      setUndoReceipt((current) => (current?.id === receiptId ? null : current));
+    }, 8000);
+    return () => window.clearTimeout(timer);
+  }, [undoReceipt]);
+
+  function retrainPhase() {
+    if (!branch?.id || !phase?.phase || isCurrentFocus) return;
+    setFocusPhase(branch.id, phase.phase, "athlete");
+  }
+
+  function deleteEntry(set) {
+    removeSet(set.id);
+    setUndoReceipt({ id: set.id });
+  }
+
+  function undoDelete() {
+    if (!undoReceipt) return;
+    restoreSet(undoReceipt.id);
+    setUndoReceipt(null);
+  }
 
   function onPointerDown(event) {
     startY.current = event.clientY;
@@ -145,6 +204,82 @@ export default function BottomSheet({
                   ? `Previous phase standard: ${requirement.name} · ${formatTarget(requirement)}`
                   : "No previous phase prerequisite — this is where the journey begins."}
               </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#2a2000] pt-3">
+                <span
+                  data-phase-state={phaseStatus.state}
+                  className="rounded-full border border-[#3d3000] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#D4AF37]"
+                >
+                  {isCurrentFocus
+                    ? "Current focus"
+                    : phaseStatus.state === "cleared"
+                      ? "Cleared"
+                      : "Ahead"}
+                </span>
+                {isCurrentFocus && phaseStatus.retraining && (
+                  <span className="rounded-full border border-[#D4AF37]/50 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#D4AF37]">
+                    Retraining
+                  </span>
+                )}
+              </div>
+              {!isCurrentFocus && (
+                <button
+                  type="button"
+                  onClick={retrainPhase}
+                  className="mt-3 min-h-11 w-full rounded-xl border border-[#3d3000] px-3 py-2.5 text-sm font-semibold text-[#D4AF37] transition active:bg-[#1a1400]"
+                >
+                  Retrain this phase
+                </button>
+              )}
+            </section>
+
+            <section className="mt-5" aria-label="Phase history">
+              <div className="flex items-end justify-between gap-3">
+                <h3 className="text-sm font-semibold uppercase tracking-widest text-[#8a7040]">
+                  Last 5 entries
+                </h3>
+                <span className="text-xs text-[#5a4a20]">
+                  Your latest logs for this phase
+                </span>
+              </div>
+              {phaseEntries.length === 0 ? (
+                <p className="mt-3 rounded-xl border border-[#2a2000] bg-[#0d0900] p-4 text-sm text-[#8a7040]">
+                  No sets logged for this phase yet.
+                </p>
+              ) : (
+                <ul className="mt-3 divide-y divide-[#2a2000] rounded-xl border border-[#2a2000] bg-[#0d0900]">
+                  {phaseEntries.map((set) => {
+                    const movement =
+                      getMovement(set.movementId)?.movement ??
+                      getBenchmark(branch?.id, phase?.phase);
+                    return (
+                      <li
+                        key={set.id}
+                        data-phase-history-entry={set.id}
+                        className="flex items-center justify-between gap-3 px-3 py-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-white">
+                            {movement?.name ?? "Logged set"}
+                          </p>
+                          <p className="mt-0.5 text-xs text-[#8a7040]">
+                            {formatSetMetric(set, movement?.mode)}
+                            {set.side ? ` · ${set.side}` : ""} ·{" "}
+                            {relativeDay(set.createdAt ?? set.loggedAt)}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => deleteEntry(set)}
+                          aria-label={`Delete ${movement?.name ?? "set"} logged ${relativeDay(set.createdAt ?? set.loggedAt)}`}
+                          className="min-h-11 shrink-0 rounded-lg border border-[#3d3000] px-3 py-2 text-xs font-semibold text-[#b8a060] transition active:bg-[#1a1400]"
+                        >
+                          Delete
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </section>
 
             <section className="mt-5">
@@ -220,6 +355,9 @@ export default function BottomSheet({
           </p>
         </footer>
       </div>
+      {undoReceipt && (
+        <UndoToast message="Deleted." onUndo={undoDelete} elevated />
+      )}
     </div>
   );
 }

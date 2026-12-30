@@ -1,4 +1,4 @@
-import { BRANCH_ORDER } from "@/data/branches";
+import { BRANCH_ORDER } from "./branches.js";
 
 // An empty array is an explicit rest day. Every day has a defined assignment.
 export const WEEK_DAYS = [

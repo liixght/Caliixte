@@ -7,6 +7,7 @@ import OnboardingGate from "@/components/OnboardingGate";
 import InstallGate from "@/components/InstallGate";
 import SessionExitGuard from "@/components/SessionExitGuard";
 import ReminderManager from "@/components/ReminderManager";
+import UpdateReadyBanner from "@/components/UpdateReadyBanner";
 
 export const metadata = {
   title: APP_NAME,
@@ -43,6 +44,7 @@ export default function RootLayout({ children }) {
             <SessionExitGuard>
               {children}
               <ReminderManager />
+              <UpdateReadyBanner />
               <TabBar />
             </SessionExitGuard>
           </OnboardingGate>

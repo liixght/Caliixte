@@ -66,6 +66,15 @@ export default function OnboardingPage() {
   function saveSplitAndContinue() {
     setTrainingSplit(splitDraft);
     completeOnboarding();
+
+    if (
+      typeof navigator !== "undefined" &&
+      navigator.storage &&
+      typeof navigator.storage.persist === "function"
+    ) {
+      navigator.storage.persist().catch(() => false);
+    }
+
     router.replace("/");
   }
 

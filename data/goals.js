@@ -3,7 +3,7 @@
 // points for the coach to edit. The `casual` flag marks goals that will later
 // default to the non-Skills-chasing display mode.
 
-import { asArray } from "@/lib/dataWarnings";
+import { asArray } from "../lib/dataWarnings.js";
 
 export const GOAL_PRESETS = [
   { id: "first-pullup", label: "My first pull-up", casual: false },

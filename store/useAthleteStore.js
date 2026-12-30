@@ -8,6 +8,7 @@ import {
   normalizeTrainingSplit,
 } from "@/data/trainingSplit";
 import { validateAthleteName } from "@/lib/moderation";
+import { safePersistStorage } from "@/lib/storage";
 
 // The athlete's local profile. No auth yet — this is the client-side shape
 // that the future Supabase `athletes` row will mirror.
@@ -24,6 +25,7 @@ export const useAthleteStore = create(
       theme: "dark",
       onboardedAt: null,
       remindersEnabled: false,
+      soundsEnabled: true,
       lastSplitReminderDay: null,
       lastSkillReminderDay: null,
 
@@ -47,6 +49,7 @@ export const useAthleteStore = create(
       setTheme: (theme) => set({ theme: theme === "light" ? "light" : "dark" }),
 
       setRemindersEnabled: (enabled) => set({ remindersEnabled: Boolean(enabled) }),
+      setSoundsEnabled: (enabled) => set({ soundsEnabled: enabled !== false }),
       setLastSplitReminderDay: (dayKey) => set({ lastSplitReminderDay: dayKey || null }),
       setLastSkillReminderDay: (dayKey) => set({ lastSkillReminderDay: dayKey || null }),
 
@@ -61,6 +64,7 @@ export const useAthleteStore = create(
           theme: "dark",
           onboardedAt: null,
           remindersEnabled: false,
+          soundsEnabled: true,
           lastSplitReminderDay: null,
           lastSkillReminderDay: null,
         }),
@@ -68,6 +72,7 @@ export const useAthleteStore = create(
     {
       name: "athlete-profile-v1",
       version: 5,
+      storage: safePersistStorage,
       migrate: (persisted) => {
         const profile = persisted ?? {};
         return {
@@ -77,6 +82,7 @@ export const useAthleteStore = create(
           ),
           theme: profile.theme === "light" ? "light" : "dark",
           remindersEnabled: Boolean(profile.remindersEnabled),
+          soundsEnabled: profile.soundsEnabled !== false,
           lastSplitReminderDay: profile.lastSplitReminderDay ?? null,
           lastSkillReminderDay: profile.lastSkillReminderDay ?? null,
         };

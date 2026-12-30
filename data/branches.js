@@ -1,4 +1,4 @@
-import { asArray, reportDataIssue } from "@/lib/dataWarnings";
+import { asArray, reportDataIssue } from "../lib/dataWarnings.js";
 
 // Hardcoded data — no database yet. Coach-reviewed (see docs/movements-draft.md history).
 //

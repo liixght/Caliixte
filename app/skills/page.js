@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { APP_NAME } from "@/config";
 import BrandMark from "@/components/BrandMark";
 import { SKILL_CATEGORIES, SKILL_PATHS, SKILL_STEPS } from "@/data/skills";
@@ -8,10 +8,12 @@ import { asArray } from "@/lib/dataWarnings";
 import SkillPracticeScreen from "@/components/SkillPracticeScreen";
 import { MuscleGroupStrip } from "@/components/MuscleGroupStrip";
 import PosterBackground from "@/components/PosterBackground";
-import { useHydrated, useSessionStore } from "@/store/useSessionStore";
+import { useSessionStore } from "@/store/useSessionStore";
+import { useVisibleSession } from "@/lib/useVisibleSession";
+import { achievedSkillStepIds } from "@/lib/records";
+import { formatSetMetric, recentFirst, relativeDay } from "@/lib/progress";
+import UndoToast from "@/components/UndoToast";
 import { playActionSound, playCelebrationSound } from "@/lib/sounds";
-
-const EMPTY_LIST = Object.freeze([]);
 
 function SkillsBackground() {
   return (
@@ -44,23 +46,23 @@ export default function SkillsScreen() {
   const [practiceStepId, setPracticeStepId] = useState(null);
   const [confirmingStepId, setConfirmingStepId] = useState(null);
 
-  const hydrated = useHydrated();
-  const allSets = useSessionStore((state) => state.sets);
-  const allSkillSets = useSessionStore((state) => state.skillSets);
-  const allCompletedSteps = useSessionStore(
-    (state) => state.completedSkillSteps,
-  );
+  const [practiceSide, setPracticeSide] = useState(null);
+  const [undoReceipt, setUndoReceipt] = useState(null);
+  const visible = useVisibleSession();
+  const sets = visible.sets;
+  const skillSets = visible.skillSets;
   const logSkillSet = useSessionStore((state) => state.logSkillSet);
   const setSkillStepAchieved = useSessionStore(
     (state) => state.setSkillStepAchieved,
   );
+  const removeSkillSet = useSessionStore((state) => state.removeSkillSet);
+  const restoreSkillSet = useSessionStore((state) => state.restoreSkillSet);
+  const removeSet = useSessionStore((state) => state.removeSet);
+  const restoreSet = useSessionStore((state) => state.restoreSet);
 
-  const sets = hydrated ? allSets : EMPTY_LIST;
-  const skillSets = hydrated ? allSkillSets : EMPTY_LIST;
-  const completedSteps = hydrated ? allCompletedSteps : EMPTY_LIST;
   const completedStepIds = useMemo(
-    () => new Set(completedSteps),
-    [completedSteps],
+    () => achievedSkillStepIds(visible.skillStepEvents),
+    [visible.skillStepEvents],
   );
   const recordsByStepId = useMemo(() => {
     const records = Object.fromEntries(
@@ -68,17 +70,76 @@ export default function SkillsScreen() {
     );
 
     for (const record of skillSets) {
-      records[record?.stepId]?.push(record);
+      records[record?.stepId]?.push({ ...record, entryKind: "skill-set" });
     }
     for (const step of Object.values(SKILL_STEPS)) {
       for (const set of sets) {
         if (asArray(step?.linkedMovementIds).includes(set?.movementId)) {
-          records[step?.id]?.push(set);
+          records[step?.id]?.push({ ...set, entryKind: "set" });
         }
       }
     }
     return records;
   }, [sets, skillSets]);
+
+  useEffect(() => {
+    if (!undoReceipt) return undefined;
+    const receiptId = undoReceipt.id;
+    const timer = window.setTimeout(() => {
+      setUndoReceipt((current) => (current?.id === receiptId ? null : current));
+    }, 8000);
+    return () => window.clearTimeout(timer);
+  }, [undoReceipt]);
+
+  function openPractice(stepId) {
+    setPracticeSide(SKILL_STEPS[stepId]?.perSide ? "left" : null);
+    setPracticeStepId(stepId);
+  }
+
+  function handlePracticeLog(metrics) {
+    const record = logSkillSet({
+      pathId: selectedPath.id,
+      stepId: practiceStep.id,
+      ...metrics,
+    });
+    if (!record) return null;
+    setUndoReceipt({
+      kind: "skill-set",
+      id: record.id,
+      side: metrics.side ?? null,
+      message: "Logged.",
+    });
+    return record;
+  }
+
+  function undoLastChange() {
+    if (!undoReceipt) return;
+    playActionSound();
+    const { kind, id, message, side } = undoReceipt;
+    if (message === "Logged.") {
+      // Undo a log by tombstoning it. If the left side was just undone while
+      // the right-side prompt is open, return to the left prompt.
+      if (kind === "skill-set") removeSkillSet(id);
+      else removeSet(id);
+      if (side === "left" && practiceStepId) setPracticeSide("left");
+    } else if (kind === "skill-set") {
+      restoreSkillSet(id);
+    } else {
+      restoreSet(id);
+    }
+    setUndoReceipt(null);
+  }
+
+  function deleteEntry(entry) {
+    playActionSound();
+    if (entry.entryKind === "set") removeSet(entry.id);
+    else removeSkillSet(entry.id);
+    setUndoReceipt({
+      kind: entry.entryKind,
+      id: entry.id,
+      message: "Deleted.",
+    });
+  }
 
   const visiblePaths = asArray(SKILL_PATHS).filter(
     (path) => category === "All skills" || path?.category === category,
@@ -90,30 +151,36 @@ export default function SkillsScreen() {
   function openPath(pathId) {
     setSelectedPathId(pathId);
     setPracticeStepId(null);
+    setPracticeSide(null);
     setConfirmingStepId(null);
   }
 
   function showCatalog() {
     setSelectedPathId(null);
     setPracticeStepId(null);
+    setPracticeSide(null);
     setConfirmingStepId(null);
   }
 
   const practiceStep = selectedPath && SKILL_STEPS[practiceStepId];
   if (selectedPath && practiceStep) {
     return (
-      <SkillPracticeScreen
-        path={selectedPath}
-        step={practiceStep}
-        onClose={() => setPracticeStepId(null)}
-        onLog={(metrics) =>
-          logSkillSet({
-            pathId: selectedPath.id,
-            stepId: practiceStep.id,
-            ...metrics,
-          })
-        }
-      />
+      <>
+        <SkillPracticeScreen
+          path={selectedPath}
+          step={practiceStep}
+          side={practiceSide}
+          onSideChange={setPracticeSide}
+          onClose={() => setPracticeStepId(null)}
+          onLog={handlePracticeLog}
+        />
+        {undoReceipt && (
+          <UndoToast
+            message={undoReceipt.message}
+            onUndo={undoLastChange}
+          />
+        )}
+      </>
     );
   }
 
@@ -281,7 +348,7 @@ export default function SkillsScreen() {
                       <div className="mt-4 flex flex-wrap gap-2">
                         <button
                           type="button"
-                          onClick={() => setPracticeStepId(stepId)}
+                          onClick={() => openPractice(stepId)}
                           className="rounded-lg border border-[#3d3000] px-3 py-2 text-sm font-semibold text-[#D4AF37]"
                         >
                           Practice
@@ -311,6 +378,45 @@ export default function SkillsScreen() {
                           {achieved ? "Undo achieved" : "Mark achieved"}
                         </button>
                       </div>
+
+                      {stepRecords.length > 0 && (
+                        <div
+                          className="mt-4 border-t border-[#2a2000] pt-3"
+                          aria-label={`Last 5 entries for ${step.name}`}
+                        >
+                          <p className="text-[11px] font-semibold uppercase tracking-widest text-[#8a7040]">
+                            Last 5 entries
+                          </p>
+                          <ul className="mt-2 divide-y divide-[#2a2000] rounded-xl border border-[#2a2000] bg-[#0a0700]">
+                            {recentFirst(stepRecords, 5).map((entry) => (
+                              <li
+                                key={entry.id}
+                                data-skill-history-entry={entry.id}
+                                className="flex items-center justify-between gap-2 px-3 py-2"
+                              >
+                                <p className="min-w-0 text-xs text-[#b8a060]">
+                                  <span className="font-semibold text-white">
+                                    {formatSetMetric(entry, step.mode)}
+                                  </span>
+                                  {entry.side ? ` · ${entry.side}` : ""} ·{" "}
+                                  {relativeDay(entry.createdAt ?? entry.loggedAt)}
+                                  {entry.entryKind === "set" && (
+                                    <span className="text-[#8a7040]"> · strength log</span>
+                                  )}
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() => deleteEntry(entry)}
+                                  aria-label={`Delete ${step.name} entry logged ${relativeDay(entry.createdAt ?? entry.loggedAt)}`}
+                                  className="min-h-11 shrink-0 rounded-lg border border-[#3d3000] px-3 py-2 text-xs font-semibold text-[#b8a060] transition active:bg-[#1a1400]"
+                                >
+                                  Delete
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
 
                       {isConfirming && !achieved && (
                         <div
@@ -362,7 +468,8 @@ export default function SkillsScreen() {
                 <a
                   href={selectedPath.source.url}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noreferrer noopener"
+                  aria-label={`${selectedPath.source.title} (opens in a new tab)`}
                   className="mt-2 inline-block text-sm font-medium text-[#D4AF37] underline underline-offset-4"
                 >
                   {selectedPath.source.title} ↗
@@ -382,6 +489,13 @@ export default function SkillsScreen() {
             )}
           </aside>
         </main>
+        {undoReceipt && (
+          <UndoToast
+            message={undoReceipt.message}
+            onUndo={undoLastChange}
+            elevated
+          />
+        )}
       </>
     );
   }
@@ -534,6 +648,13 @@ export default function SkillsScreen() {
           </ol>
         </section>
       </main>
+      {undoReceipt && (
+        <UndoToast
+          message={undoReceipt.message}
+          onUndo={undoLastChange}
+          elevated
+        />
+      )}
     </>
   );
 }

@@ -2,12 +2,27 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useHydrated, useSessionStore } from "@/store/useSessionStore";
+import { useVisibleSession } from "@/lib/useVisibleSession";
 import { useSessionExitGuard } from "@/components/SessionExitGuard";
+import UndoToast from "@/components/UndoToast";
+import { isStaleFitnessSession } from "@/lib/sessionStatus";
 import { FITNESS_ACTIVITIES, FITNESS_WORKOUTS } from "@/data/fitness";
 import { asArray } from "@/lib/dataWarnings";
 import PosterBackground from "@/components/PosterBackground";
 import VideoPanel from "@/components/VideoPanel";
-import { playActionSound, playCelebrationSound } from "@/lib/sounds";
+import {
+  playActionSound,
+  playCelebrationSound,
+  playCountdownSound,
+  playWorkSound,
+  playIntervalRestSound,
+  soundsAreEnabled,
+} from "@/lib/sounds";
+import {
+  intervalAt,
+  workoutTimeline,
+  workoutTimelineDuration,
+} from "@/lib/fitnessTimeline";
 
 function elapsedMilliseconds(run, now) {
   return (
@@ -54,71 +69,6 @@ function workoutForSession(session) {
   );
 }
 
-function workoutTimeline(workout) {
-  const { workSeconds, restSeconds, rounds = 1 } = workout?.format ?? {};
-  const exercises = asArray(workout?.exercises);
-  if (!workSeconds || exercises.length === 0) return [];
-
-  const safeRounds = Math.max(1, Math.floor(rounds));
-  const totalMovements = exercises.length * safeRounds;
-  const timeline = [];
-
-  for (let round = 0; round < safeRounds; round += 1) {
-    for (
-      let exerciseIndex = 0;
-      exerciseIndex < exercises.length;
-      exerciseIndex += 1
-    ) {
-      const movementNumber = round * exercises.length + exerciseIndex + 1;
-      const exercise = exercises[exerciseIndex];
-      timeline.push({
-        type: "work",
-        durationSeconds: workSeconds,
-        exercise,
-        exerciseIndex,
-        movementNumber,
-        totalMovements,
-        round: round + 1,
-        rounds: safeRounds,
-      });
-
-      if (restSeconds && movementNumber < totalMovements) {
-        const nextMovementNumber = movementNumber + 1;
-        const nextRound =
-          Math.floor((nextMovementNumber - 1) / exercises.length) + 1;
-        const nextExerciseIndex =
-          (nextMovementNumber - 1) % exercises.length;
-        timeline.push({
-          type: "rest",
-          durationSeconds: restSeconds,
-          exercise: exercises[nextExerciseIndex],
-          exerciseIndex: nextExerciseIndex,
-          movementNumber: nextMovementNumber,
-          totalMovements,
-          round: nextRound,
-          rounds: safeRounds,
-        });
-      }
-    }
-  }
-
-  return timeline;
-}
-
-function intervalAt(timeline, elapsedSeconds) {
-  let elapsed = elapsedSeconds;
-  for (const interval of timeline) {
-    if (elapsed < interval.durationSeconds) {
-      return {
-        ...interval,
-        remainingSeconds: interval.durationSeconds - elapsed,
-      };
-    }
-    elapsed -= interval.durationSeconds;
-  }
-  return null;
-}
-
 function EquipmentList({ items }) {
   const equipment = asArray(items);
   if (equipment.length === 0) return null;
@@ -144,12 +94,15 @@ function EquipmentList({ items }) {
 export default function FitnessPage() {
   const hydrated = useHydrated();
   const activeRun = useSessionStore((state) => state.activeRun);
-  const runs = useSessionStore((state) => state.runs);
+  const runs = useVisibleSession().runs;
   const startRun = useSessionStore((state) => state.startRun);
   const pauseRun = useSessionStore((state) => state.pauseRun);
   const resumeRun = useSessionStore((state) => state.resumeRun);
   const finishRun = useSessionStore((state) => state.finishRun);
+  const removeRun = useSessionStore((state) => state.removeRun);
+  const restoreRun = useSessionStore((state) => state.restoreRun);
   const discardActiveRun = useSessionStore((state) => state.discardActiveRun);
+  const [undoReceipt, setUndoReceipt] = useState(null);
   const { registerSession, requestConfirmation } = useSessionExitGuard();
   const [now, setNow] = useState(0);
   const [selectedActivityId, setSelectedActivityId] = useState(null);
@@ -166,6 +119,8 @@ export default function FitnessPage() {
   const activeRunnerOpen =
     Boolean(activeRun) && selectedActivityId === activeRun.activityType;
   const completedCelebrationRef = useRef(false);
+  const lastIntervalKeyRef = useRef(null);
+  const lastCountdownSecondRef = useRef(null);
   const preparingActivity = asArray(FITNESS_ACTIVITIES).find(
     (activity) => activity?.id === preparingWorkout?.activityId,
   );
@@ -173,6 +128,50 @@ export default function FitnessPage() {
     FITNESS_WORKOUTS[preparingWorkout?.activityId],
   ).find((workout) => workout?.id === preparingWorkout?.workoutId);
   const featuredActivity = asArray(FITNESS_ACTIVITIES)[0];
+
+  const wakeLockRef = useRef(null);
+
+  useEffect(() => {
+    if (!activeRunId) {
+      if (wakeLockRef.current) {
+        wakeLockRef.current.release().catch(() => {});
+        wakeLockRef.current = null;
+      }
+      return undefined;
+    }
+
+    if (isSessionPaused) {
+      if (wakeLockRef.current) {
+        wakeLockRef.current.release().catch(() => {});
+        wakeLockRef.current = null;
+      }
+      return undefined;
+    }
+
+    let disposed = false;
+    const requestWakeLock = async () => {
+      if (disposed || wakeLockRef.current || typeof navigator === "undefined") return;
+      if (!navigator.wakeLock?.request) return;
+      try {
+        wakeLockRef.current = await navigator.wakeLock.request("screen");
+      } catch {}
+    };
+
+    requestWakeLock();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") requestWakeLock();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+
+    return () => {
+      disposed = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      if (wakeLockRef.current) {
+        wakeLockRef.current.release().catch(() => {});
+        wakeLockRef.current = null;
+      }
+    };
+  }, [activeRunId, isSessionPaused]);
 
   useEffect(() => {
     if (!activeRunId) return undefined;
@@ -229,14 +228,55 @@ export default function FitnessPage() {
     return () => window.clearTimeout(timer);
   }, [preparationCountdown, preparingWorkout, startRun]);
 
+  const staleSession = isStaleFitnessSession(activeRun, now || undefined);
   const currentSeconds = activeRun
     ? Math.floor(elapsedMilliseconds(activeRun, now) / 1000)
     : 0;
   const intervalTimeline = activeWorkout ? workoutTimeline(activeWorkout) : [];
+  const intervalDuration = workoutTimelineDuration(intervalTimeline);
   const currentInterval = intervalAt(intervalTimeline, currentSeconds);
   const isIntervalWorkout = intervalTimeline.length > 0;
-  const isWorkoutComplete = isIntervalWorkout && currentInterval === null;
+  const isWorkoutComplete =
+    isIntervalWorkout &&
+    (currentInterval === null || currentSeconds >= intervalDuration);
   const isRestInterval = currentInterval?.type === "rest";
+
+  useEffect(() => {
+    if (!activeRun || isWorkoutComplete || !currentInterval) {
+      lastIntervalKeyRef.current = null;
+      lastCountdownSecondRef.current = null;
+      return;
+    }
+
+    const intervalKey = `${currentInterval.round}-${currentInterval.movementNumber}-${currentInterval.type}`;
+    if (lastIntervalKeyRef.current !== intervalKey) {
+      lastIntervalKeyRef.current = intervalKey;
+      if (soundsAreEnabled()) {
+        if (currentInterval.type === "rest") playIntervalRestSound();
+        else playWorkSound();
+        if (typeof navigator !== "undefined" && navigator.vibrate) {
+          try {
+            navigator.vibrate(currentInterval.type === "rest" ? [120, 60, 120] : [180]);
+          } catch {}
+        }
+      }
+    }
+
+    const remaining = currentInterval.remainingSeconds;
+    if (remaining <= 3 && remaining >= 1) {
+      if (lastCountdownSecondRef.current !== remaining) {
+        lastCountdownSecondRef.current = remaining;
+        playCountdownSound();
+        if (typeof navigator !== "undefined" && navigator.vibrate) {
+          try {
+            navigator.vibrate(70);
+          } catch {}
+        }
+      }
+    } else {
+      lastCountdownSecondRef.current = null;
+    }
+  }, [activeRun, currentInterval, isWorkoutComplete]);
 
   useEffect(() => {
     if (isWorkoutComplete && !isSessionPaused) pauseRun();
@@ -251,6 +291,15 @@ export default function FitnessPage() {
       completedCelebrationRef.current = false;
     }
   }, [isWorkoutComplete]);
+
+  useEffect(() => {
+    if (!undoReceipt) return undefined;
+    const receiptId = undoReceipt.id;
+    const timer = window.setTimeout(() => {
+      setUndoReceipt((current) => (current?.id === receiptId ? null : current));
+    }, 8000);
+    return () => window.clearTimeout(timer);
+  }, [undoReceipt]);
 
   function beginRun(activityType) {
     if (!hydrated || activeRun) return;
@@ -268,8 +317,27 @@ export default function FitnessPage() {
 
   function finishSession() {
     playActionSound();
-    finishRun();
+    const record = finishRun();
+    if (record) {
+      setUndoReceipt({ id: record.id, message: "Logged." });
+    }
     setSelectedActivityId(null);
+  }
+
+  function deleteRun(run) {
+    playActionSound();
+    removeRun(run.id);
+    setUndoReceipt({ id: run.id, message: "Deleted." });
+  }
+
+  function undoRunChange() {
+    if (!undoReceipt) return;
+    playActionSound();
+    // "Logged. Undo" tombstones the just-finished run; "Deleted. Undo" lifts
+    // the tombstone from the run the athlete removed from history.
+    if (undoReceipt.message === "Logged.") removeRun(undoReceipt.id);
+    else restoreRun(undoReceipt.id);
+    setUndoReceipt(null);
   }
 
   function discardSession() {
@@ -451,6 +519,21 @@ export default function FitnessPage() {
                 : currentSeconds,
             )}
           </p>
+          {staleSession && (
+            <aside
+              role="alert"
+              data-stale-fitness-session
+              className="mt-4 rounded-xl border border-amber-700/60 bg-amber-950/20 p-3 text-left"
+            >
+              <p className="text-sm font-semibold text-amber-200">
+                Finish or discard this session
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-[#b8a060]">
+                This session is over 6 hours old. Finish it to save elapsed time,
+                or discard it so you can start another session.
+              </p>
+            </aside>
+          )}
           <p
             className={`mt-2 text-center text-xs ${
               isRestInterval ? "text-[#93c5fd]" : "text-[#8a7040]"
@@ -694,7 +777,8 @@ export default function FitnessPage() {
                 <a
                   href={source.url}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noreferrer noopener"
+                  aria-label={`${source.title} (opens in a new tab)`}
                   className="text-sm text-[#D4AF37] underline underline-offset-4"
                 >
                   {source.title} ↗
@@ -734,6 +818,14 @@ export default function FitnessPage() {
               {workoutForSession(activeRun)?.name ??
                 `${activityName(activeRun.activityType)} session`}
             </p>
+            {staleSession && (
+              <p
+                data-stale-fitness-session-label
+                className="mt-1 text-xs font-semibold text-amber-200"
+              >
+                Over 6 hours · Finish or discard
+              </p>
+            )}
           </div>
           <button
             type="button"
@@ -842,7 +934,8 @@ export default function FitnessPage() {
               {runs.map((run) => (
                 <li
                   key={run.id}
-                  className="flex items-center justify-between gap-4 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4"
+                  data-run-history-entry={run.id}
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4"
                 >
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-white">
@@ -853,14 +946,31 @@ export default function FitnessPage() {
                       {formatRunDate(run.startedAt)}
                     </p>
                   </div>
-                  <span className="shrink-0 font-semibold tabular-nums text-[#D4AF37]">
-                    {formatDuration(run.durationSeconds)}
-                  </span>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="font-semibold tabular-nums text-[#D4AF37]">
+                      {formatDuration(run.durationSeconds)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => deleteRun(run)}
+                      aria-label={`Delete ${workoutForSession(run)?.name ?? activityName(run.activityType)} session from ${formatRunDate(run.startedAt)}`}
+                      className="min-h-11 rounded-lg border border-[#3d3000] px-3 py-2 text-xs font-semibold text-[#b8a060] transition active:bg-[#1a1400]"
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </li>
               ))}
             </ol>
           )}
         </section>
+      )}
+      {undoReceipt && (
+        <UndoToast
+          message={undoReceipt.message}
+          onUndo={undoRunChange}
+          elevated
+        />
       )}
     </main>
   );

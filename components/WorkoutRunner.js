@@ -10,6 +10,12 @@ import {
 import { BRANCHES } from "@/data/branches";
 import { createId } from "@/lib/id";
 import {
+  initialRepEntry,
+  isCompletedRepCount,
+  lastLoggedRepCount,
+  needsRepConfirmation,
+} from "@/lib/repEntry";
+import {
   playActionSound,
   playCelebrationSound,
   playRestCompleteSound,
@@ -19,6 +25,9 @@ import {
   PRESCRIPTION_DEFAULTS,
 } from "@/data/workoutPrograms";
 import { useSessionStore } from "@/store/useSessionStore";
+import { useVisibleSession } from "@/lib/useVisibleSession";
+import UndoToast from "@/components/UndoToast";
+import GoldConfetti from "@/components/GoldConfetti";
 import VideoPanel from "@/components/VideoPanel";
 import { MuscleGroupStrip } from "@/components/MuscleGroupStrip";
 import { useSessionExitGuard } from "@/components/SessionExitGuard";
@@ -37,25 +46,58 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
   );
   const logSet = useSessionStore((state) => state.logSet);
   const completeWorkout = useSessionStore((state) => state.completeWorkout);
+  const removeSet = useSessionStore((state) => state.removeSet);
+  const storedActiveWorkout = useSessionStore((state) => state.activeWorkout);
+  const startActiveWorkout = useSessionStore((state) => state.startActiveWorkout);
+  const updateActiveWorkout = useSessionStore((state) => state.updateActiveWorkout);
+  const discardActiveWorkout = useSessionStore((state) => state.discardActiveWorkout);
+  const loggedSets = useVisibleSession().sets;
 
-  const [workoutId] = useState(() => createId("workout"));
-  const [exerciseIndex, setExerciseIndex] = useState(0);
-  const [setNumber, setSetNumber] = useState(1);
-  const [isAdjustingReps, setIsAdjustingReps] = useState(false);
-  const [adjustedReps, setAdjustedReps] = useState("");
+  const restoredWorkout =
+    storedActiveWorkout?.branchId === branchId &&
+    storedActiveWorkout?.phase === phaseNumber
+      ? storedActiveWorkout
+      : null;
+  const [workoutId] = useState(
+    () => restoredWorkout?.workoutId ?? createId("workout"),
+  );
+  const [exerciseIndex, setExerciseIndex] = useState(
+    () => restoredWorkout?.exerciseIndex ?? 0,
+  );
+  const [setNumber, setSetNumber] = useState(
+    () => restoredWorkout?.setNumber ?? 1,
+  );
+  const [isEnteringReps, setIsEnteringReps] = useState(false);
+  const [repsInput, setRepsInput] = useState("");
+  const [repEntryWarning, setRepEntryWarning] = useState(false);
   const [holdStartedAt, setHoldStartedAt] = useState(null);
   const [holdElapsedSeconds, setHoldElapsedSeconds] = useState(0);
   const [workoutNotes, setWorkoutNotes] = useState("");
   const [restRemaining, setRestRemaining] = useState(null);
-  const [restEndsAt, setRestEndsAt] = useState(null);
+  const [restEndsAt, setRestEndsAt] = useState(
+    () => restoredWorkout?.restEndsAt ?? null,
+  );
   const [restTotalSeconds, setRestTotalSeconds] = useState(PRESCRIPTION_DEFAULTS.restSeconds);
   const [restStatusMessage, setRestStatusMessage] = useState("");
-  const [pendingAction, setPendingAction] = useState(null);
-  const [setsLogged, setSetsLogged] = useState(0);
+  const [pendingAction, setPendingAction] = useState(
+    () => restoredWorkout?.pendingAction ?? null,
+  );
+  const [setsLogged, setSetsLogged] = useState(
+    () => restoredWorkout?.setsLogged ?? 0,
+  );
   const [finished, setFinished] = useState(false);
+  const [activeSide, setActiveSide] = useState(() =>
+    restoredWorkout?.side
+      ?? (exercises[restoredWorkout?.exerciseIndex ?? 0]?.perSide ? "left" : null),
+  );
+  const [undoReceipt, setUndoReceipt] = useState(null);
+  const undoingReceiptRef = useRef(null);
   const notesRef = useRef(null);
   const runnerRef = useRef(null);
-  const adjustedRepsInputRef = useRef(null);
+  const repsInputRef = useRef(null);
+  const repEntryTriggerRef = useRef(null);
+  const entryScrollTopRef = useRef(0);
+  const restoreRepEntryFocusRef = useRef(false);
   const { registerSession, requestExit, completeSession } =
     useSessionExitGuard();
 
@@ -148,11 +190,69 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
     movement?.perSide ? " per side" : ""
   }`;
   const holdGoalReached = holdElapsedSeconds >= holdTarget;
+  const enteredRepsValid = isCompletedRepCount(repsInput);
+  const enteredReps = enteredRepsValid ? Number(repsInput) : null;
+  const repCountNeedsConfirmation = needsRepConfirmation(enteredReps, repTarget);
+  const repSubmitLabel = !enteredRepsValid
+    ? "Log actual reps"
+    : repCountNeedsConfirmation && repEntryWarning
+      ? `Log anyway · ${enteredReps} ${enteredReps === 1 ? "rep" : "reps"}`
+      : `Log ${enteredReps} ${enteredReps === 1 ? "rep" : "reps"}`;
   const prescribedSets = PRESCRIPTION_DEFAULTS.sets;
+  // A per-side set always begins on the left. Treat a cleared/unset activeSide
+  // as left so the first prompt reads "Left side" for holds as well as reps.
+  const effectiveSide = movement?.perSide
+    ? activeSide === "right"
+      ? "right"
+      : "left"
+    : null;
+  const activeSideLabel =
+    effectiveSide === "right"
+      ? "Right side"
+      : effectiveSide === "left"
+        ? "Left side"
+        : null;
   const restProgress =
     restTotalSeconds > 0 && restRemaining !== null
       ? Math.max(0, Math.min(1, restRemaining / restTotalSeconds))
       : 0;
+
+  useEffect(() => {
+    startActiveWorkout({
+      workoutId,
+      branchId,
+      phase: phaseNumber,
+      exerciseIndex,
+      setNumber,
+      side: activeSide,
+      setsLogged,
+      restEndsAt,
+      pendingAction,
+      startedAt:
+        restoredWorkout?.startedAt ?? new Date().toISOString(),
+    });
+  }, [
+    workoutId,
+    branchId,
+    phaseNumber,
+    exerciseIndex,
+    setNumber,
+    activeSide,
+    setsLogged,
+    restEndsAt,
+    pendingAction,
+    restoredWorkout?.startedAt,
+    startActiveWorkout,
+  ]);
+
+  useEffect(() => {
+    if (!undoReceipt) return undefined;
+    const receiptId = undoReceipt.id;
+    const timer = window.setTimeout(() => {
+      setUndoReceipt((current) => (current?.id === receiptId ? null : current));
+    }, 8000);
+    return () => window.clearTimeout(timer);
+  }, [undoReceipt]);
 
   function startRest(action = null) {
     const seconds = PRESCRIPTION_DEFAULTS.restSeconds;
@@ -163,22 +263,30 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
     setRestEndsAt(Date.now() + seconds * 1000);
   }
 
-  function completeSet(metrics) {
-    if (!movement) return;
-
-    logSet({
+  function logSideRecord(metrics, side = null) {
+    if (!movement) return null;
+    const record = logSet({
       workoutId,
       movementId: movement.id,
       branchId,
       phase: phaseNumber,
       ...metrics,
+      side,
       note: "",
     });
+    if (!record) return null;
+    setUndoReceipt({ id: record.id, side });
     setSetsLogged((count) => count + 1);
-    setIsAdjustingReps(false);
-    setAdjustedReps("");
+    return record;
+  }
+
+  function finishSetPosition() {
+    setIsEnteringReps(false);
+    setRepsInput("");
+    setRepEntryWarning(false);
     setHoldStartedAt(null);
     setHoldElapsedSeconds(0);
+    setActiveSide(movement?.perSide ? "left" : null);
 
     if (setNumber < prescribedSets) {
       setSetNumber((number) => number + 1);
@@ -190,27 +298,72 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
     }
   }
 
-  function logDefaultRepSet() {
+  function undoLastLog() {
+    if (!undoReceipt || undoingReceiptRef.current === undoReceipt.id) return;
+    undoingReceiptRef.current = undoReceipt.id;
     playActionSound();
-    completeSet({ reps: repTarget, holdSeconds: null });
+    removeSet(undoReceipt.id);
+    setSetsLogged((count) => Math.max(0, count - 1));
+
+    // Undoing the first side while the second side is still being entered
+    // returns to the first side. Once a set position is finished, undo only
+    // removes that record and never rewinds the rest timer or exercise order.
+    if (
+      movement?.perSide &&
+      undoReceipt.side === "left" &&
+      activeSide === "right"
+    ) {
+      setActiveSide("left");
+      setRepsInput("");
+      setRepEntryWarning(false);
+      setHoldStartedAt(null);
+      setHoldElapsedSeconds(0);
+    }
+    setUndoReceipt(null);
   }
 
-  function beginRepAdjustment() {
+  function beginRepEntry() {
     playActionSound();
-    setAdjustedReps(String(repTarget));
-    setIsAdjustingReps(true);
+    entryScrollTopRef.current = runnerRef.current?.scrollTop ?? 0;
+    if (movement?.perSide && activeSide !== "right") setActiveSide("left");
+    const lastLoggedReps = lastLoggedRepCount(loggedSets, movement.id);
+    setRepsInput(
+      initialRepEntry({
+        lastLoggedReps,
+        benchmark: Boolean(movement.benchmark),
+        target: repTarget,
+      }),
+    );
+    setRepEntryWarning(false);
+    setIsEnteringReps(true);
   }
 
-  function cancelRepAdjustment() {
-    setIsAdjustingReps(false);
-    setAdjustedReps("");
+  function cancelRepEntry() {
+    restoreRepEntryFocusRef.current = true;
+    setIsEnteringReps(false);
+    setRepsInput("");
+    setRepEntryWarning(false);
   }
 
-  function logAdjustedRepSet() {
-    const reps = Number(adjustedReps);
-    if (!Number.isInteger(reps) || reps < 1) return;
+  function logEnteredRepSet() {
+    if (!enteredRepsValid) return;
+    if (repCountNeedsConfirmation && !repEntryWarning) {
+      setRepEntryWarning(true);
+      return;
+    }
     playActionSound();
-    completeSet({ reps, holdSeconds: null });
+    if (movement?.perSide && activeSide !== "right") {
+      logSideRecord({ reps: enteredReps, holdSeconds: null }, "left");
+      setActiveSide("right");
+      setRepsInput("");
+      setRepEntryWarning(false);
+      return;
+    }
+    logSideRecord(
+      { reps: enteredReps, holdSeconds: null },
+      movement?.perSide ? "right" : null,
+    );
+    finishSetPosition();
   }
 
   function saveWorkoutNotes() {
@@ -222,6 +375,7 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
       setCount: setsLogged,
       notes: workoutNotes,
     });
+    discardActiveWorkout();
     completeSession(onClose);
   }
 
@@ -230,18 +384,24 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
     playCelebrationSound();
   }, [finished]);
 
-  // Opening the adjusted-reps panel above the demo moves the focused field
-  // out of the lower card. Bring the runner back to the top so the field and
-  // its Log action sit above the software keyboard, even if the user tapped
-  // the trigger after scrolling down the set card.
+  // The actual-reps panel is a fixed layer above the runner, so the screen
+  // underneath keeps its layout and scroll position. Lock that position and
+  // focus the field without letting the browser scroll the old card toward
+  // the software keyboard.
   useLayoutEffect(() => {
-    if (!isAdjustingReps) return;
-    if (runnerRef.current) runnerRef.current.scrollTop = 0;
-    const input = adjustedRepsInputRef.current;
+    if (!isEnteringReps) {
+      if (!restoreRepEntryFocusRef.current) return;
+      restoreRepEntryFocusRef.current = false;
+      repEntryTriggerRef.current?.focus({ preventScroll: true });
+      return;
+    }
+
+    if (runnerRef.current) runnerRef.current.scrollTop = entryScrollTopRef.current;
+    const input = repsInputRef.current;
     if (!input) return;
     input.focus({ preventScroll: true });
     input.select();
-  }, [isAdjustingReps]);
+  }, [isEnteringReps]);
 
   useEffect(() => {
     if (!finished) return;
@@ -256,6 +416,7 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
 
   function startHold() {
     playActionSound();
+    if (movement?.perSide && activeSide !== "right") setActiveSide("left");
     setHoldElapsedSeconds(0);
     setHoldStartedAt(Date.now());
   }
@@ -267,7 +428,15 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
       1,
       Math.floor((Date.now() - holdStartedAt) / 1000),
     );
-    completeSet({ reps: null, holdSeconds: elapsedSeconds });
+    const side = effectiveSide;
+    logSideRecord({ reps: null, holdSeconds: elapsedSeconds }, side);
+    if (side === "left") {
+      setActiveSide("right");
+      setHoldStartedAt(null);
+      setHoldElapsedSeconds(0);
+      return;
+    }
+    finishSetPosition();
   }
 
   function advance() {
@@ -276,10 +445,13 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
       setFinished(true);
       return;
     }
+    const nextMovement = exercises[exerciseIndex + 1];
+    setActiveSide(nextMovement?.perSide ? "left" : null);
     setExerciseIndex((index) => index + 1);
     setSetNumber(1);
-    setIsAdjustingReps(false);
-    setAdjustedReps("");
+    setIsEnteringReps(false);
+    setRepsInput("");
+    setRepEntryWarning(false);
     setHoldStartedAt(null);
     setHoldElapsedSeconds(0);
     setPendingAction(null);
@@ -315,6 +487,7 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
   if (finished) {
     return (
       <div className="fixed inset-0 z-60 overflow-y-auto bg-[#050400] px-5 pb-[calc(var(--keyboard-reserve)+2rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))]">
+        <GoldConfetti />
         <main className="mx-auto flex min-h-[calc(85svh-var(--keyboard-reserve))] max-w-lg flex-col justify-center text-center">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[#D4AF37] text-2xl text-[#D4AF37] shadow-[0_0_36px_rgba(212,175,55,0.3)] sm:h-20 sm:w-20 sm:text-3xl">
             ✓
@@ -350,6 +523,9 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
             Save notes & finish
           </button>
         </main>
+        {undoReceipt && (
+          <UndoToast message="Logged." onUndo={undoLastLog} />
+        )}
       </div>
     );
   }
@@ -370,7 +546,10 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
           </p>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              discardActiveWorkout();
+              onClose();
+            }}
             className="mt-6 w-full rounded-xl bg-[#D4AF37] py-3.5 font-semibold text-black"
           >
             Back to phases
@@ -383,9 +562,15 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
   return (
     <div
       ref={runnerRef}
-      className="fixed inset-0 z-60 overflow-y-auto bg-[#050400] px-5 pb-[calc(var(--keyboard-reserve)+2rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))]"
+      className={`fixed inset-0 z-60 bg-[#050400] px-5 pb-[calc(var(--keyboard-reserve)+2rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))] ${
+        isEnteringReps ? "overflow-hidden" : "overflow-y-auto"
+      }`}
     >
-      <main className="mx-auto max-w-lg">
+      <main
+        inert={isEnteringReps || undefined}
+        aria-hidden={isEnteringReps || undefined}
+        className="mx-auto max-w-lg"
+      >
         <header className="flex items-center justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#D4AF37]">
@@ -415,69 +600,9 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
           />
         </div>
 
-        {/* The demonstration leads the normal and rest views. Adjusting reps
-            opens a compact entry panel above it so the field and its action
-            stay in the keyboard-safe top area. */}
-        {isAdjustingReps && (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (
-                Number.isInteger(Number(adjustedReps)) &&
-                Number(adjustedReps) >= 1
-              ) {
-                logAdjustedRepSet();
-              }
-            }}
-            className="mt-4 rounded-2xl border border-[#D4AF37]/50 bg-[#0d0900] p-4"
-          >
-            <div className="flex items-baseline justify-between gap-3">
-              <label
-                htmlFor="adjusted-reps"
-                className="text-xs font-semibold uppercase tracking-widest text-[#D4AF37]"
-              >
-                Actual reps completed
-              </label>
-              <span className="shrink-0 text-xs text-[#8a7040]">
-                Set {setNumber} of {prescribedSets}
-              </span>
-            </div>
-            <input
-              ref={adjustedRepsInputRef}
-              id="adjusted-reps"
-              type="number"
-              min="1"
-              step="1"
-              inputMode="numeric"
-              enterKeyHint="done"
-              value={adjustedReps}
-              onChange={(event) => setAdjustedReps(event.target.value)}
-              className="mt-2 w-full rounded-xl border border-[#3d3000] bg-[#1a1400] px-3 py-3 text-lg text-white focus:border-[#D4AF37] focus:outline-none"
-            />
-            <div className="mt-3 flex gap-2">
-              <button
-                type="button"
-                onClick={cancelRepAdjustment}
-                className="rounded-xl border border-[#3d3000] px-4 py-3 text-sm font-semibold text-[#b8a060] active:bg-[#1a1400]"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={
-                  !Number.isInteger(Number(adjustedReps)) ||
-                  Number(adjustedReps) < 1
-                }
-                className="flex-1 rounded-xl bg-[#D4AF37] py-3 font-semibold text-black disabled:bg-[#1a1400] disabled:text-[#5a4a20]"
-              >
-                {adjustedReps
-                  ? `Log ${adjustedReps} ${Number(adjustedReps) === 1 ? "rep" : "reps"}`
-                  : "Log actual reps"}
-              </button>
-            </div>
-          </form>
-        )}
-
+        {/* The demonstration always leads the workout. Actual-reps entry is
+            rendered separately below as a fixed overlay so it never takes
+            space in this column or moves the video and cards underneath. */}
         <div className="mt-4">
           <VideoPanel title={movement.name} media={movement.media} />
         </div>
@@ -574,7 +699,7 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
           >
             <p className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
               Set {setNumber} of {prescribedSets} · Hold
-              {movement.perSide && " · per side"}
+              {activeSideLabel ? ` · ${activeSideLabel}` : ""}
             </p>
             {holdStartedAt === null ? (
               <>
@@ -586,12 +711,19 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
                     {holdTargetLabel}
                   </p>
                 </div>
+                {activeSideLabel && (
+                  <p className="text-sm font-semibold text-[#D4AF37]">
+                    {activeSide === "right"
+                      ? "Left side logged. Now start your right-side hold."
+                      : "Log one hold for each side."}
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={startHold}
                   className="w-full rounded-xl bg-[#D4AF37] py-3.5 font-semibold text-black"
                 >
-                  Start hold
+                  {activeSideLabel ? `Start ${activeSideLabel.toLowerCase()} hold` : "Start hold"}
                 </button>
               </>
             ) : (
@@ -629,6 +761,7 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
                 >
                   {holdGoalReached ? "Goal reached · " : "Stop hold · "}log{" "}
                   {holdElapsedSeconds}s
+                  {activeSideLabel ? ` · ${activeSideLabel.toLowerCase()}` : ""}
                 </button>
               </>
             )}
@@ -647,24 +780,21 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
                 {repTargetLabel}
               </p>
             </div>
-            {!isAdjustingReps && (
-              <>
-                <button
-                  type="button"
-                  onClick={logDefaultRepSet}
-                  className="w-full rounded-xl bg-[#D4AF37] py-3.5 font-semibold text-black"
-                >
-                  Log set · {repTargetLabel}
-                </button>
-                <button
-                  type="button"
-                  onClick={beginRepAdjustment}
-                  className="w-full rounded-xl border border-[#3d3000] py-3 font-semibold text-[#b8a060] active:bg-[#1a1400]"
-                >
-                  Log a different rep count
-                </button>
-              </>
+            {movement.perSide && activeSide === "right" && (
+              <p className="text-sm font-semibold text-[#D4AF37]">
+                Left side logged. Now log your right side.
+              </p>
             )}
+            <button
+              ref={repEntryTriggerRef}
+              type="button"
+              onClick={beginRepEntry}
+              className="w-full rounded-xl bg-[#D4AF37] py-3.5 font-semibold text-black"
+            >
+              {movement.perSide
+                ? `Log actual reps · ${activeSide === "right" ? "right" : "left"} side`
+                : "Log actual reps"}
+            </button>
           </section>
         )}
 
@@ -715,11 +845,115 @@ export default function WorkoutRunner({ branchId, phaseNumber, onClose }) {
           <p className="mt-3 text-xs text-[#8a7040]">
             {isHold
               ? `Hold ${holdTargetLabel}. The timer keeps counting until you stop the set.`
-              : "Do the set, then log it — adjust the count if you did more or less."}
+              : "Do the set, then log the reps you actually completed. The target is a guide, not a default."}
           </p>
         </section>
 
       </main>
+
+      {isEnteringReps && (
+        <>
+          {/* The scrim and the sheet are fixed children of the runner's own
+              stacking context. The runner underneath stays mounted, in place,
+              and inert while the numeric entry layer is above it. */}
+          <div
+            aria-hidden="true"
+            data-entry-backdrop="workout-reps"
+            onClick={cancelRepEntry}
+            className="fixed inset-0 z-[65] bg-black/65 backdrop-blur-[2px]"
+          />
+          <div
+            data-entry-overlay="workout-reps"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="log-reps-title"
+            className="pointer-events-none fixed inset-x-0 top-0 bottom-[calc(var(--keyboard-reserve)+env(safe-area-inset-bottom))] z-[70] flex items-center justify-center px-5 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))]"
+          >
+            <form
+              data-entry-panel="workout-reps"
+              onSubmit={(event) => {
+                event.preventDefault();
+                logEnteredRepSet();
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  cancelRepEntry();
+                }
+              }}
+              className="pointer-events-auto w-full max-w-lg rounded-2xl border border-[#D4AF37]/60 bg-[#0d0900] p-4 shadow-[0_24px_64px_rgba(0,0,0,0.8)]"
+            >
+              <div className="flex items-baseline justify-between gap-3">
+                <label
+                  id="log-reps-title"
+                  htmlFor="completed-reps"
+                  className="text-xs font-semibold uppercase tracking-widest text-[#D4AF37]"
+                >
+                  Actual reps completed
+                  {activeSideLabel ? ` · ${activeSideLabel}` : ""}
+                </label>
+                <span className="shrink-0 text-xs text-[#8a7040]">
+                  Set {setNumber} of {prescribedSets}
+                </span>
+              </div>
+              {movement.perSide && activeSide === "right" && (
+                <p role="status" className="mt-2 text-xs font-semibold text-[#D4AF37]">
+                  Left side logged. Now enter the right side.
+                </p>
+              )}
+              <p id="log-reps-target" className="mt-1.5 text-xs text-[#8a7040]">
+                Set target:{" "}
+                <span className="font-semibold text-[#D4AF37]">
+                  {repTargetLabel}
+                </span>
+              </p>
+              <input
+                ref={repsInputRef}
+                id="completed-reps"
+                type="number"
+                min="1"
+                step="1"
+                inputMode="numeric"
+                enterKeyHint="done"
+                aria-describedby="log-reps-target"
+                value={repsInput}
+                placeholder="Enter actual reps"
+                onChange={(event) => {
+                  setRepsInput(event.target.value);
+                  setRepEntryWarning(false);
+                }}
+                className="mt-2 w-full rounded-xl border border-[#3d3000] bg-[#1a1400] px-3 py-3 text-lg text-white placeholder:text-[#5a4a20] focus:border-[#D4AF37] focus:outline-none"
+              />
+              {repEntryWarning && (
+                <p
+                  role="alert"
+                  className="mt-2 text-xs leading-snug text-amber-300"
+                >
+                  That&apos;s more than 3× the set target. Double-check the
+                  count, then submit again if it&apos;s correct.
+                </p>
+              )}
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  onClick={cancelRepEntry}
+                  className="rounded-xl border border-[#3d3000] px-4 py-3 text-sm font-semibold text-[#b8a060] active:bg-[#1a1400]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={!enteredRepsValid}
+                  className="flex-1 rounded-xl bg-[#D4AF37] py-3 font-semibold text-black disabled:bg-[#1a1400] disabled:text-[#5a4a20]"
+                >
+                  {repSubmitLabel}
+                </button>
+              </div>
+            </form>
+          </div>
+        </>
+      )}
+      {undoReceipt && <UndoToast message="Logged." onUndo={undoLastLog} />}
     </div>
   );
 }

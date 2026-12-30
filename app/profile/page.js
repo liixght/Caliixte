@@ -6,6 +6,7 @@
 // muscle regions; a per-branch snapshot sits where the future radar chart will.
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   BRANCHES,
@@ -17,9 +18,15 @@ import { getGoalLabel } from "@/data/goals";
 import BodyHeatmap from "@/components/BodyHeatmap";
 import BrandMark from "@/components/BrandMark";
 import TrainingSplitEditor from "@/components/TrainingSplitEditor";
-import { cloneTrainingSplit, WEEK_DAYS } from "@/data/trainingSplit";
+import {
+  cloneTrainingSplit,
+  WEEK_DAYS,
+  getScheduleForDate,
+} from "@/data/trainingSplit";
 import { NAME_MAX_LENGTH } from "@/lib/moderation";
-import { useSessionStore, useHydrated } from "@/store/useSessionStore";
+import { useSessionStore } from "@/store/useSessionStore";
+import { useVisibleSession } from "@/lib/useVisibleSession";
+import { effectiveFocus, focusFlags } from "@/lib/progression";
 import { useAthleteStore } from "@/store/useAthleteStore";
 import { useSessionExitGuard } from "@/components/SessionExitGuard";
 import {
@@ -32,9 +39,9 @@ import {
   dayStreak,
   daysSinceBranchTrained,
   heatTier,
-  currentPhaseFor,
   branchHasActivity,
 } from "@/lib/progress";
+import { createDataExport, serializeDataExport } from "@/lib/exportData";
 
 function initialsOf(name) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -59,6 +66,8 @@ export default function ProfileScreen() {
   const setTheme = useAthleteStore((s) => s.setTheme);
   const remindersEnabled = useAthleteStore((s) => s.remindersEnabled);
   const setRemindersEnabled = useAthleteStore((s) => s.setRemindersEnabled);
+  const soundsEnabled = useAthleteStore((s) => s.soundsEnabled);
+  const setSoundsEnabled = useAthleteStore((s) => s.setSoundsEnabled);
   const setLastSplitReminderDay = useAthleteStore((s) => s.setLastSplitReminderDay);
   const setLastSkillReminderDay = useAthleteStore((s) => s.setLastSkillReminderDay);
   const resetAthlete = useAthleteStore((s) => s.reset);
@@ -66,19 +75,53 @@ export default function ProfileScreen() {
   const { requestConfirmation } = useSessionExitGuard();
   const [splitDraft, setSplitDraft] = useState(null);
   const [settingsScreen, setSettingsScreen] = useState(false);
-  const [resetConfirmation, setResetConfirmation] = useState("");
+  const [resetTapCount, setResetTapCount] = useState(0);
   const [showResetDialog, setShowResetDialog] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(athleteName);
   const [nameError, setNameError] = useState("");
   const [reminderStatus, setReminderStatus] = useState("");
+  const [exportStatus, setExportStatus] = useState("");
 
-  const hydrated = useHydrated();
-  const allSets = useSessionStore((s) => s.sets);
-  const sets = useMemo(() => (hydrated ? allSets : []), [hydrated, allSets]);
+  const visible = useVisibleSession();
+  const hydrated = visible.hydrated;
+  const sets = visible.sets;
+  const progressionOptions = useMemo(
+    () => ({ resetAt: visible.resetAt }),
+    [visible.resetAt],
+  );
 
-  const sessions = useMemo(() => sessionDayCount(sets), [sets]);
-  const streak = useMemo(() => dayStreak(sets), [sets]);
+  const activityCollections = useMemo(
+    () => ({
+      sets,
+      skillSets: visible.skillSets,
+      runs: visible.runs,
+      workouts: visible.workouts,
+    }),
+    [sets, visible.skillSets, visible.runs, visible.workouts],
+  );
+  const sessions = useMemo(
+    () =>
+      sessionDayCount(
+        activityCollections.sets,
+        activityCollections.skillSets,
+        activityCollections.runs,
+        activityCollections.workouts,
+      ),
+    [activityCollections],
+  );
+  const streak = useMemo(
+    () =>
+      dayStreak(
+        activityCollections,
+        new Date(),
+        [],
+        [],
+        [],
+        (date) => getScheduleForDate(trainingSplit, date),
+      ),
+    [activityCollections, trainingSplit],
+  );
 
   const heat = useMemo(() => {
     const tiers = {};
@@ -97,6 +140,49 @@ export default function ProfileScreen() {
       })
     : null;
 
+  function downloadMyData() {
+    if (
+      typeof window === "undefined" ||
+      typeof Blob === "undefined" ||
+      typeof URL.createObjectURL !== "function"
+    ) {
+      setExportStatus("This browser cannot prepare a local data download.");
+      return;
+    }
+
+    const snapshot = createDataExport({
+      profile: {
+        name: athleteName,
+        sex: athleteSex,
+        goal: useAthleteStore.getState().goal,
+        trainingSplit,
+        theme,
+        onboardedAt,
+        soundsEnabled,
+        remindersEnabled,
+      },
+      session: useSessionStore.getState(),
+    });
+    let url = null;
+    try {
+      const blob = new Blob([serializeDataExport(snapshot)], { type: "application/json" });
+      url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `caliixte-data-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setExportStatus("Your data export has been prepared.");
+    } catch {
+      setExportStatus("This browser could not prepare a local data download.");
+    } finally {
+      if (url) {
+        window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      }
+    }
+  }
+
   const stats = [
     {
       label: sets.length === 1 ? "Set logged" : "Sets logged",
@@ -105,9 +191,6 @@ export default function ProfileScreen() {
     { label: sessions === 1 ? "Session" : "Sessions", value: sessions },
     { label: "Day streak", value: streak },
   ];
-  const resetPhrase = `I ${athleteName}, wish to reset my progress`;
-  const resetPhraseMatches =
-    Boolean(athleteName.trim()) && resetConfirmation === resetPhrase;
 
   if (settingsScreen) {
     return (
@@ -117,7 +200,7 @@ export default function ProfileScreen() {
             type="button"
             onClick={() => {
               setSettingsScreen(false);
-              setResetConfirmation("");
+              setResetTapCount(0);
             }}
             aria-label="Back to My Progress"
             className="rounded-full border border-[#2a2000] px-3 py-2 text-sm font-semibold text-[#D4AF37]"
@@ -151,6 +234,29 @@ export default function ProfileScreen() {
                 </button>
               );
             })}
+          </div>
+        </section>
+
+        <section className="mt-6 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-white">Sounds</h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#8a7040]">
+                Button feedback, workout cues, countdowns, and celebrations.
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-pressed={soundsEnabled !== false}
+              onClick={() => setSoundsEnabled(soundsEnabled === false)}
+              className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
+                soundsEnabled !== false
+                  ? "border-[#D4AF37] bg-[#1a1400] text-[#D4AF37]"
+                  : "border-[#2a2000] text-[#b8a060] active:bg-[#1a1400]"
+              }`}
+            >
+              {soundsEnabled !== false ? "On" : "Off"}
+            </button>
           </div>
         </section>
 
@@ -239,18 +345,38 @@ export default function ProfileScreen() {
           )}
         </section>
 
+        <section className="mt-6 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4">
+          <h2 className="text-sm font-semibold text-white">Your data</h2>
+          <p className="mt-1 text-xs leading-relaxed text-[#8a7040]">
+            Download a JSON snapshot of your profile and training records, including archived and tombstoned records.
+          </p>
+          <button
+            type="button"
+            onClick={downloadMyData}
+            disabled={!hydrated}
+            className="mt-3 min-h-12 w-full rounded-xl border border-[#3d3000] px-4 py-3 text-sm font-semibold text-[#D4AF37] transition active:bg-[#1a1400] disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Download my data
+          </button>
+          {exportStatus && (
+            <p role="status" className="mt-3 rounded-xl border border-[#2a2000] bg-[#0a0700] px-3 py-2 text-xs leading-relaxed text-[#b8a060]">
+              {exportStatus}
+            </p>
+          )}
+        </section>
+
         <section className="mt-6 rounded-2xl border border-rose-700/60 bg-rose-950/20 p-4">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-rose-300">
             Danger zone
           </p>
           <p className="mt-2 text-sm leading-relaxed text-[#b8a060]">
-            Permanently delete your training history and progress. This will not
-            log you out or reset your profile.
+            Archive your current training history and start a fresh log. Your
+            profile and settings stay.
           </p>
           <button
             type="button"
             onClick={() => {
-              setResetConfirmation("");
+              setResetTapCount(0);
               setShowResetDialog(true);
             }}
             className="mt-4 min-h-12 w-full rounded-xl border border-rose-500/70 bg-rose-950 px-4 py-3 text-sm font-bold text-rose-100 transition active:bg-rose-900"
@@ -281,60 +407,45 @@ export default function ProfileScreen() {
                 id="reset-progress-description"
                 className="mt-1.5 text-xs leading-relaxed text-[#b8a060]"
               >
-                Deletes your training history permanently. This cannot be
-                undone. Your username, profile, and settings stay.
+                Your current sets, workouts, skill practice, and fitness
+                sessions will be archived and hidden from your stats and
+                progress. You will start a fresh log with phases at the
+                beginning. Your profile and settings stay.
               </p>
-              <form
-                className="mt-3"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (!resetPhraseMatches || !hydrated) return;
-                  resetProgress();
-                  setResetConfirmation("");
-                  setShowResetDialog(false);
-                  setSettingsScreen(false);
-                }}
-              >
-                <label
-                  htmlFor="reset-progress-confirmation"
-                  className="block text-sm font-semibold text-white"
-                >
-                  Type this exact phrase:
-                </label>
-                <code className="mt-1.5 block wrap-break-word rounded-lg bg-black/20 px-3 py-2 text-sm text-rose-200">
-                  {resetPhrase}
-                </code>
-                <input
-                  id="reset-progress-confirmation"
-                  type="text"
-                  autoComplete="off"
-                  spellCheck="false"
-                  enterKeyHint="done"
-                  value={resetConfirmation}
-                  onChange={(event) => setResetConfirmation(event.target.value)}
-                  placeholder="Type the confirmation phrase"
-                  className="mt-2 w-full rounded-xl border border-rose-700/50 bg-[#0d0900] px-3 py-2.5 text-base text-white placeholder:text-[#5a4a20] focus:border-rose-400 focus:outline-none"
-                />
+              <div className="mt-4">
+                <p className="text-xs leading-relaxed text-[#b8a060]">
+                  Tap “Reset all progress” twice to confirm.
+                </p>
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => {
                       setShowResetDialog(false);
-                      setResetConfirmation("");
+                      setResetTapCount(0);
                     }}
                     className="min-h-12 rounded-xl border border-[#3d3000] px-4 py-3 text-sm font-semibold text-[#b8a060]"
                   >
                     Cancel
                   </button>
                   <button
-                    type="submit"
-                    disabled={!hydrated || !resetPhraseMatches}
+                    type="button"
+                    disabled={!hydrated}
+                    onClick={() => {
+                      if (!resetTapCount) {
+                        setResetTapCount(1);
+                        return;
+                      }
+                      resetProgress();
+                      setResetTapCount(0);
+                      setShowResetDialog(false);
+                      setSettingsScreen(false);
+                    }}
                     className="min-h-12 rounded-xl border border-rose-500/70 bg-rose-950 px-3 py-3 text-sm font-bold text-rose-100 transition disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    Reset all progress
+                    {resetTapCount ? "Tap again to reset" : "Reset all progress"}
                   </button>
                 </div>
-              </form>
+              </div>
             </section>
           </div>
         )}
@@ -363,7 +474,7 @@ export default function ProfileScreen() {
                   cancelLabel: "Cancel",
                   onConfirm: () => {
                     resetAthlete();
-                    setResetConfirmation("");
+                    setResetTapCount(0);
                     router.replace("/onboarding");
                   },
                 })
@@ -539,6 +650,13 @@ export default function ProfileScreen() {
         ))}
       </section>
 
+      <Link
+        href="/progression"
+        className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[#D4AF37] underline decoration-[#D4AF37]/40 underline-offset-4"
+      >
+        How progression works →
+      </Link>
+
       {/* Personal heatmap */}
       <section className="mt-6 rounded-2xl border border-[#2a2000] bg-[#0d0900] p-4">
         <p className="text-xs font-semibold uppercase tracking-widest text-[#8a7040]">
@@ -630,12 +748,26 @@ export default function ProfileScreen() {
         <ul className="mt-2 divide-y divide-[#2a2000]">
           {BRANCH_ORDER.map((id) => {
             const active = branchHasActivity(sets, id);
-            const phase = currentPhaseFor(sets, id);
+            const focus = effectiveFocus(
+              sets,
+              visible.focusEvents,
+              id,
+              progressionOptions,
+            );
+            const flags = focusFlags(
+              sets,
+              visible.focusEvents,
+              id,
+              progressionOptions,
+            );
+            const phase = focus.phase;
             const benchmark = getBenchmark(id, phase);
             const days = heat.since[id];
             return (
               <li
                 key={id}
+                data-profile-focus={id}
+                data-focus-phase={phase}
                 className="flex items-center justify-between gap-3 py-3"
               >
                 <div className="min-w-0">
@@ -643,8 +775,8 @@ export default function ProfileScreen() {
                     {BRANCHES[id]?.name ?? id}
                   </p>
                   <p className="truncate text-xs text-[#8a7040]">
-                    {active
-                      ? `Phase ${phase} — ${PHASE_LABELS[phase] ?? "Training"} · ${benchmark?.name ?? "Benchmark not set"}`
+                    {active || phase > 1
+                      ? `Phase ${phase} — ${PHASE_LABELS[phase] ?? "Training"}${flags.retraining ? " · Retraining" : ""} · ${benchmark?.name ?? "Benchmark not set"}`
                       : "Not started"}
                   </p>
                 </div>
